@@ -50,7 +50,6 @@ import {
   NotificationsActive as AlertBellIcon,
   AccessTime as TimeIcon,
   ReceiptLong as ReceiptIcon,
-  Place as PlaceIcon,
   RoomService as RoomServiceIcon
 } from '@mui/icons-material';
 import { mockApi } from '../services/mockApi';
@@ -75,7 +74,6 @@ export default function TablesScreen() {
   
   // Filters
   const [selectedStatus, setSelectedStatus] = useState<string>('ALL');
-  const [selectedZone, setSelectedZone] = useState<string>('ALL');
   const [selectedWaiterFilter, setSelectedWaiterFilter] = useState<string>(user?.role === 'MESERO' ? 'MY_TABLES' : 'ALL');
   const [searchQuery, setSearchQuery] = useState<string>('');
 
@@ -119,12 +117,16 @@ export default function TablesScreen() {
         mockApi.tables.getAll(),
         mockApi.orders.getAll()
       ]);
-      setTables(tablesData || []);
+      const normalizedTables = (tablesData || []).map(t => ({
+        ...t,
+        location: 'Salón Principal'
+      }));
+      setTables(normalizedTables);
       setOrders(ordersData || []);
 
       // If drawer is open, keep selectedTable fresh
       if (selectedTable) {
-        const fresh = tablesData?.find(t => t.id === selectedTable.id);
+        const fresh = normalizedTables.find(t => t.id === selectedTable.id);
         if (fresh) setSelectedTable(fresh);
       }
     } catch (e) {
@@ -310,9 +312,6 @@ export default function TablesScreen() {
     return { mins, label: `${mins}m`, color, bg, borderColor, tooltip };
   };
 
-  // Zones list
-  const availableZones = ['ALL', ...Array.from(new Set(tables.map(t => t.location || 'Salón Principal')))];
-
   // Filter Logic
   const filteredTables = tables.filter(table => {
     const activeOrder = getActiveOrderForTable(table);
@@ -324,11 +323,6 @@ export default function TablesScreen() {
       const numMatch = tableNum ? (tableNum.includes(q) || `mesa ${tableNum}`.includes(q)) : false;
       const waiterMatch = table.currentWaiterName?.toLowerCase().includes(q);
       if (!numMatch && !waiterMatch) return false;
-    }
-
-    // Zone filter
-    if (selectedZone !== 'ALL' && (table.location || 'Salón Principal') !== selectedZone) {
-      return false;
     }
 
     // Status filter
@@ -847,41 +841,8 @@ export default function TablesScreen() {
         })}
       </Box>
 
-      {/* Filter and Zone Selector Bar */}
+      {/* Filter and Search Bar */}
       <Paper elevation={0} sx={{ p: 2, mb: 2.5, borderRadius: '18px', bgcolor: '#ffffff', border: '1px solid rgba(0,0,0,0.06)' }}>
-        {/* Zone / Sector selector tabs */}
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, overflowX: 'auto', pb: 1.5, mb: 1.5, borderBottom: '1px solid #f1f5f9' }}>
-          <Typography variant="caption" sx={{ fontWeight: 800, color: '#64748b', textTransform: 'uppercase', display: 'flex', alignItems: 'center', gap: 0.5, flexShrink: 0 }}>
-            <PlaceIcon sx={{ fontSize: 16, color: '#65a30d' }} />
-            Ambiente:
-          </Typography>
-          {availableZones.map(zone => {
-            const isZoneActive = selectedZone === zone;
-            const count = zone === 'ALL'
-              ? tables.length
-              : tables.filter(t => (t.location || 'Salón Principal') === zone).length;
-            return (
-              <Chip
-                key={zone}
-                label={zone === 'ALL' ? `Todos (${count})` : `${zone} (${count})`}
-                onClick={() => setSelectedZone(zone)}
-                size="small"
-                sx={{
-                  fontWeight: 800,
-                  fontSize: '0.78rem',
-                  borderRadius: '10px',
-                  cursor: 'pointer',
-                  bgcolor: isZoneActive ? '#1e290b' : '#f8fafc',
-                  color: isZoneActive ? '#ffffff' : '#475569',
-                  border: `1px solid ${isZoneActive ? '#1e290b' : '#e2e8f0'}`,
-                  transition: 'all 0.15s ease',
-                  '&:hover': { bgcolor: isZoneActive ? '#0f172a' : '#edf2f7' }
-                }}
-              />
-            );
-          })}
-        </Box>
-
         {/* Search & Waiter selector */}
         <Grid container spacing={1.5} sx={{ alignItems: 'center' }}>
           <Grid size={{ xs: 12, sm: user?.role === 'ADMINISTRADOR' ? 6 : 12 }}>
@@ -1161,7 +1122,7 @@ export default function TablesScreen() {
                         Mesa Libre & Lista
                       </Typography>
                       <Typography variant="body2" sx={{ color: '#15803d', display: 'block', mt: 0.4, fontSize: '0.82rem', fontWeight: 600 }}>
-                        Sector: {table.location || 'Salón'} · Capacidad: {table.capacity}p
+                        Salón Principal · Capacidad: {table.capacity} comensales
                       </Typography>
                     </Box>
                   )}
@@ -1327,7 +1288,7 @@ export default function TablesScreen() {
               <Button
                 size="small"
                 variant="outlined"
-                onClick={() => { setSelectedStatus('ALL'); setSelectedZone('ALL'); setSearchQuery(''); }}
+                onClick={() => { setSelectedStatus('ALL'); setSearchQuery(''); }}
                 sx={{ mt: 1.5, borderRadius: '10px', fontWeight: 700 }}
               >
                 Limpiar Todos los Filtros
@@ -1967,24 +1928,15 @@ export default function TablesScreen() {
               </Box>
             </Box>
 
-            {/* Location */}
-            <FormControl fullWidth size="small">
-              <InputLabel id="table-location-label">Ubicación / Sector</InputLabel>
-              <Select
-                labelId="table-location-label"
-                value={tableForm.location}
-                label="Ubicación / Sector"
-                onChange={(e) => setTableForm(prev => ({ ...prev, location: e.target.value }))}
-                sx={{ borderRadius: '12px' }}
-              >
-                <MenuItem value="Salón Principal">Salón Principal</MenuItem>
-                <MenuItem value="Terraza">Terraza al Aire Libre</MenuItem>
-                <MenuItem value="Balcón">Balcón</MenuItem>
-                <MenuItem value="Barra">Barra / Mostrador</MenuItem>
-                <MenuItem value="Zona VIP">Zona VIP</MenuItem>
-                <MenuItem value="Jardín">Jardín Exterior</MenuItem>
-              </Select>
-            </FormControl>
+            {/* Ubicación / Sector (Fijo: Salón Principal) */}
+            <TextField
+              fullWidth
+              size="small"
+              label="Ubicación / Sector"
+              value="Salón Principal"
+              disabled
+              slotProps={{ input: { sx: { borderRadius: '12px', bgcolor: '#f8fafc', fontWeight: 800 } } }}
+            />
 
             {/* Waiter assignment */}
             <FormControl fullWidth size="small">

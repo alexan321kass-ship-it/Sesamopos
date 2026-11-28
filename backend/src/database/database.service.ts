@@ -33,6 +33,11 @@ export class DatabaseService implements OnModuleInit {
         await this.seedDefaultAdmin();
       }
       await this.upgradePlainTextPasswords();
+      // Normalizar todas las mesas existentes para que pertenezcan únicamente al 'Salón Principal'
+      await this.prisma.table.updateMany({
+        where: { location: { not: 'Salón Principal' } },
+        data: { location: 'Salón Principal' },
+      }).catch(() => {});
     } catch (err: any) {
       this.logger.warn(`⚠️ Error conectando a PostgreSQL en onModuleInit: ${err?.message}`);
     }

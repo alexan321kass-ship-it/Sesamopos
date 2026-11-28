@@ -1910,7 +1910,7 @@ export default function PosScreen() {
                   🪑 No, Asignar Mesa del Salón
                 </Typography>
                 <Typography variant="caption" sx={{ color: '#475569', fontWeight: 500 }}>
-                  Seleccionar una mesa libre (Salón Principal, Terraza, etc.).
+                  Seleccionar una mesa libre del Salón Principal.
                 </Typography>
               </Box>
             </Paper>
