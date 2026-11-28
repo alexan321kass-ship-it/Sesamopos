@@ -1296,15 +1296,42 @@ export class DatabaseService implements OnModuleInit {
         case 'purchases':
           await this.prisma.purchaseOrder.delete({ where: { id: strId } });
           return true;
-        case 'recipes':
-          await this.prisma.recipe.delete({ where: { id: strId } });
-          return true;
+        case 'recipes': {
+          await this.prisma.recipe.deleteMany({
+            where: {
+              OR: [
+                { id: strId },
+                { productId: strId },
+              ],
+            },
+          });
+          break;
+        }
         case 'customers':
           await this.prisma.customer.delete({ where: { id: strId } });
-          return true;
+          break;
         default:
           return false;
       }
+
+      // Sincronizar también eliminación en database.json si existe
+      try {
+        if (fsSync.existsSync(this.dbJsonPath)) {
+          const raw = await fs.readFile(this.dbJsonPath, 'utf-8');
+          const db = JSON.parse(raw);
+          if (Array.isArray(db[entity])) {
+            db[entity] = db[entity].filter((item: any) => {
+              if (entity === 'recipes') {
+                return String(item.id) !== strId && String(item.productId) !== strId;
+              }
+              return String(item.id) !== strId;
+            });
+            await fs.writeFile(this.dbJsonPath, JSON.stringify(db, null, 2), 'utf-8');
+          }
+        }
+      } catch (e) {}
+
+      return true;
     } catch (err: any) {
       this.logger.warn(`Error en deleteOne(${entity}, ${id}): ${err?.message}`);
       return false;

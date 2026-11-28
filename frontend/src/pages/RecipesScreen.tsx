@@ -763,10 +763,15 @@ export default function RecipesScreen() {
   // Delete Recipe
   const handleDeleteRecipe = async (recipe: Recipe) => {
     try {
-      await mockApi.recipes.delete(recipe.productId);
+      if (recipe.id) {
+        await mockApi.recipes.delete(recipe.id);
+      }
+      if (recipe.productId && recipe.productId !== recipe.id) {
+        await mockApi.recipes.delete(recipe.productId);
+      }
       setDeleteConfirmRecipe(null);
-      setSnackbar({ open: true, message: 'Ficha técnica eliminada.', severity: 'info' });
-      loadData(false);
+      setSnackbar({ open: true, message: 'Ficha técnica eliminada con éxito.', severity: 'info' });
+      await loadData(false);
     } catch (err) {
       console.error(err);
       setSnackbar({ open: true, message: 'Error al eliminar la receta.', severity: 'error' });
@@ -2071,7 +2076,7 @@ export default function RecipesScreen() {
                             {prod.name}
                           </Typography>
                           <Typography variant="caption" sx={{ color: '#64748b', fontWeight: 600 }}>
-                            SKU: {prod.sku || 'N/A'} • {prod.categoryId ? `Cat: ${prod.categoryId}` : 'Menú General'}
+                            SKU: {prod.sku || 'N/A'} • {prod.category || 'General'}
                           </Typography>
                         </Box>
                         <Chip

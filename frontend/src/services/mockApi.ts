@@ -2779,14 +2779,14 @@ export const mockApi = {
       saveStoredRecipes(list);
       return updatedRecipe;
     },
-    delete: async (productId: string): Promise<boolean> => {
+    delete: async (productIdOrId: string): Promise<boolean> => {
       try {
-        await fetchWithTimeout(`${getApiUrl()}/recipes/${productId}`, {
+        await fetchWithTimeout(`${getApiUrl()}/recipes/${productIdOrId}`, {
           method: 'DELETE',
         });
       } catch (e) {}
       const list = getStoredRecipes();
-      const filtered = list.filter(r => r.productId !== productId && r.id !== productId);
+      const filtered = list.filter(r => String(r.productId) !== String(productIdOrId) && String(r.id) !== String(productIdOrId));
       saveStoredRecipes(filtered);
       return true;
     }
