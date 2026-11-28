@@ -37,10 +37,6 @@ import {
   TableRestaurant as TableIcon,
   Timer as TimerIcon,
   Search as SearchIcon,
-  OutdoorGrill as GrillIcon,
-  SoupKitchen as HotKitchenIcon,
-  AcUnit as ColdStationIcon,
-  Layers as AllStationsIcon,
   History as HistoryIcon,
   Restore as ReopenIcon,
   Close as CloseIcon,
@@ -58,12 +54,9 @@ export type KitchenDisplayOrder = Order & {
   updatedAt?: number;
 };
 
-export type CulinaryStation = 'ALL' | 'PARRILLA' | 'COCINA_CALIENTE' | 'ENSALADAS_FRIOS' | 'BARRA';
-
 export default function KitchenScreen() {
   const [orders, setOrders] = useState<KitchenDisplayOrder[]>([]);
   const [filterMode, setFilterMode] = useState<'ALL' | 'SALON' | 'DOMICILIOS'>('ALL');
-  const [selectedStation, setSelectedStation] = useState<CulinaryStation>('ALL');
   const [soundEnabled, setSoundEnabled] = useState<boolean>(true);
   const [checkedItems, setCheckedItems] = useState<Record<string, boolean>>({});
   const [searchQuery, setSearchQuery] = useState<string>('');
@@ -271,74 +264,27 @@ export default function KitchenScreen() {
     setCheckedItems((prev) => ({ ...prev, [key]: !prev[key] }));
   };
 
-  // Determine item culinary station
-  const getItemStation = (productName: string): CulinaryStation => {
-    const name = productName.toLowerCase();
-    if (
-      name.includes('cerveza') ||
-      name.includes('jugo') ||
-      name.includes('limonada') ||
-      name.includes('gaseosa') ||
-      name.includes('agua') ||
-      name.includes('vino') ||
-      name.includes('cocktail') ||
-      name.includes('mojito') ||
-      name.includes('café') ||
-      name.includes('soda') ||
-      name.includes('bebida')
-    ) {
-      return 'BARRA';
-    }
-    if (
-      name.includes('hamburguesa') ||
-      name.includes('carne') ||
-      name.includes('corte') ||
-      name.includes('costilla') ||
-      name.includes('bife') ||
-      name.includes('parrilla') ||
-      name.includes('pizza') ||
-      name.includes('chorizo')
-    ) {
-      return 'PARRILLA';
-    }
-    if (
-      name.includes('ensalada') ||
-      name.includes('ceviche') ||
-      name.includes('tartar') ||
-      name.includes('postre') ||
-      name.includes('brownie') ||
-      name.includes('helado') ||
-      name.includes('frío')
-    ) {
-      return 'ENSALADAS_FRIOS';
-    }
-    return 'COCINA_CALIENTE';
-  };
-
   // Consolidated Batch Production (Cooks Fire Board)
   const batchProductionSummary = useMemo(() => {
-    const counts: Record<string, { name: string; quantity: number; station: CulinaryStation }> = {};
+    const counts: Record<string, { name: string; quantity: number }> = {};
 
     orders.forEach((o) => {
       if (['CREADO', 'CONFIRMADO', 'EN_COCINA', 'EN_PREPARACION', 'PAGADO'].includes(o.status)) {
         (o.items || []).forEach((it) => {
           if (!it.isDelivered) {
-            const st = getItemStation(it.productName);
-            if (selectedStation === 'ALL' || selectedStation === st) {
-              if (!counts[it.productName]) {
-                counts[it.productName] = { name: it.productName, quantity: 0, station: st };
-              }
-              counts[it.productName].quantity += it.quantity || 1;
+            if (!counts[it.productName]) {
+              counts[it.productName] = { name: it.productName, quantity: 0 };
             }
+            counts[it.productName].quantity += it.quantity || 1;
           }
         });
       }
     });
 
     return Object.values(counts).sort((a, b) => b.quantity - a.quantity);
-  }, [orders, selectedStation]);
+  }, [orders]);
 
-  // Filter orders by channel, station and search query
+  // Filter orders by channel and search query
   const filteredOrders = useMemo(() => {
     return orders.filter((o) => {
       // Channel filter
@@ -355,17 +301,9 @@ export default function KitchenScreen() {
         if (!matchesOrder && !matchesTable && !matchesCustomer && !matchesDish) return false;
       }
 
-      // Station filter: show order if it contains at least one item of the selected station
-      if (selectedStation !== 'ALL') {
-        const hasStationItem = (o.items || []).some(
-          (it) => getItemStation(it.productName) === selectedStation
-        );
-        if (!hasStationItem) return false;
-      }
-
       return true;
     });
-  }, [orders, filterMode, selectedStation, searchQuery]);
+  }, [orders, filterMode, searchQuery]);
 
   // Urgency time semaphore
   const getUrgency = (createdAt: number | string, isFinished: boolean) => {
@@ -669,7 +607,6 @@ export default function KitchenScreen() {
                     {orderItems.map((item, idx) => {
                       const isDelivered = Boolean(item.isDelivered);
                       const isChecked = Boolean(checkedItems[`${order.id}-${idx}`]) || isDelivered;
-                      const itemStation = getItemStation(item.productName);
 
                       return (
                         <ListItem
@@ -736,19 +673,6 @@ export default function KitchenScreen() {
                                   </Typography>
 
                                   <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.8, flexShrink: 0 }}>
-                                    {/* Culinary Station Chip */}
-                                    <Chip
-                                      label={itemStation === 'PARRILLA' ? '🥩 Parrilla' : itemStation === 'BARRA' ? '🍹 Bar' : itemStation === 'ENSALADAS_FRIOS' ? '🥗 Frío' : '🍳 Cocina'}
-                                      size="small"
-                                      sx={{
-                                        height: 22,
-                                        fontSize: '0.72rem',
-                                        fontWeight: 800,
-                                        bgcolor: '#f1f5f9',
-                                        color: '#334155',
-                                        border: '1px solid #e2e8f0'
-                                      }}
-                                    />
                                     {isDelivered ? (
                                       <Chip
                                         label="✓ Servido"
@@ -1043,92 +967,66 @@ export default function KitchenScreen() {
         </Paper>
       )}
 
-      {/* Culinary Stations & Channel Filter Bar */}
+      {/* Channel Filter & Search Bar */}
       <Paper elevation={0} sx={{ p: 1.5, mb: 3, borderRadius: 3, bgcolor: '#ffffff', border: '1px solid #e2e8f0' }}>
         <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 2 }}>
-          {/* Station Filters */}
-          <Box sx={{ display: 'flex', gap: 1, overflowX: 'auto', pb: { xs: 1, md: 0 } }}>
-            {[
-              { id: 'ALL', label: 'Todas las Estaciones', icon: <AllStationsIcon fontSize="small" /> },
-              { id: 'PARRILLA', label: 'Parrilla & Horno', icon: <GrillIcon fontSize="small" /> },
-              { id: 'COCINA_CALIENTE', label: 'Cocina Caliente', icon: <HotKitchenIcon fontSize="small" /> },
-              { id: 'ENSALADAS_FRIOS', label: 'Ensaladas & Fríos', icon: <ColdStationIcon fontSize="small" /> },
-              { id: 'BARRA', label: 'Barra & Bebidas', icon: <BarIcon fontSize="small" /> },
-            ].map((st) => {
-              const isSelected = selectedStation === st.id;
-              return (
-                <Chip
-                  key={st.id}
-                  icon={st.icon}
-                  label={st.label}
-                  onClick={() => setSelectedStation(st.id as CulinaryStation)}
-                  sx={{
-                    fontWeight: 800,
-                    fontSize: '0.82rem',
-                    borderRadius: '10px',
-                    cursor: 'pointer',
-                    py: 2,
-                    px: 1.2,
-                    bgcolor: isSelected ? '#1e290b' : '#f8fafc',
-                    color: isSelected ? '#ffffff' : '#475569',
-                    border: `1.5px solid ${isSelected ? '#1e290b' : '#e2e8f0'}`,
-                    transition: 'all 0.15s ease',
-                    '&:hover': { bgcolor: isSelected ? '#0f172a' : '#edf2f7' },
-                  }}
-                />
-              );
-            })}
+          {/* Channel Filters */}
+          <Box sx={{ display: 'flex', gap: 0.8, bgcolor: '#f1f5f9', p: 0.5, borderRadius: '12px' }}>
+            <Button
+              size="small"
+              onClick={() => setFilterMode('ALL')}
+              sx={{
+                fontWeight: 800,
+                fontSize: '0.8rem',
+                borderRadius: '8px',
+                px: 2,
+                py: 0.8,
+                bgcolor: filterMode === 'ALL' ? '#ffffff' : 'transparent',
+                color: filterMode === 'ALL' ? '#1e290b' : '#64748b',
+                boxShadow: filterMode === 'ALL' ? '0 1px 4px rgba(0,0,0,0.08)' : 'none',
+              }}
+            >
+              Todos ({orders.length})
+            </Button>
+            <Button
+              size="small"
+              onClick={() => setFilterMode('SALON')}
+              sx={{
+                fontWeight: 800,
+                fontSize: '0.8rem',
+                borderRadius: '8px',
+                px: 2,
+                py: 0.8,
+                bgcolor: filterMode === 'SALON' ? '#ffffff' : 'transparent',
+                color: filterMode === 'SALON' ? '#1e290b' : '#64748b',
+                boxShadow: filterMode === 'SALON' ? '0 1px 4px rgba(0,0,0,0.08)' : 'none',
+              }}
+            >
+              Salón / Mesas ({salonCount})
+            </Button>
+            <Button
+              size="small"
+              onClick={() => setFilterMode('DOMICILIOS')}
+              sx={{
+                fontWeight: 800,
+                fontSize: '0.8rem',
+                borderRadius: '8px',
+                px: 2,
+                py: 0.8,
+                bgcolor: filterMode === 'DOMICILIOS' ? '#ffffff' : 'transparent',
+                color: filterMode === 'DOMICILIOS' ? '#1e290b' : '#64748b',
+                boxShadow: filterMode === 'DOMICILIOS' ? '0 1px 4px rgba(0,0,0,0.08)' : 'none',
+              }}
+            >
+              Domicilios ({deliveryCount})
+            </Button>
           </Box>
 
-          {/* Quick Search & Channel Filter */}
-          <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
-            <Box sx={{ display: 'flex', gap: 0.5, bgcolor: '#f1f5f9', p: 0.4, borderRadius: '12px' }}>
-              <Button
-                size="small"
-                onClick={() => setFilterMode('ALL')}
-                sx={{
-                  fontWeight: 800,
-                  fontSize: '0.75rem',
-                  borderRadius: '8px',
-                  bgcolor: filterMode === 'ALL' ? '#ffffff' : 'transparent',
-                  color: filterMode === 'ALL' ? '#1e290b' : '#64748b',
-                  boxShadow: filterMode === 'ALL' ? '0 1px 3px rgba(0,0,0,0.1)' : 'none',
-                }}
-              >
-                Todos ({orders.length})
-              </Button>
-              <Button
-                size="small"
-                onClick={() => setFilterMode('SALON')}
-                sx={{
-                  fontWeight: 800,
-                  fontSize: '0.75rem',
-                  borderRadius: '8px',
-                  bgcolor: filterMode === 'SALON' ? '#ffffff' : 'transparent',
-                  color: filterMode === 'SALON' ? '#1e290b' : '#64748b',
-                  boxShadow: filterMode === 'SALON' ? '0 1px 3px rgba(0,0,0,0.1)' : 'none',
-                }}
-              >
-                Salón ({salonCount})
-              </Button>
-              <Button
-                size="small"
-                onClick={() => setFilterMode('DOMICILIOS')}
-                sx={{
-                  fontWeight: 800,
-                  fontSize: '0.75rem',
-                  borderRadius: '8px',
-                  bgcolor: filterMode === 'DOMICILIOS' ? '#ffffff' : 'transparent',
-                  color: filterMode === 'DOMICILIOS' ? '#1e290b' : '#64748b',
-                  boxShadow: filterMode === 'DOMICILIOS' ? '0 1px 3px rgba(0,0,0,0.1)' : 'none',
-                }}
-              >
-                Domicilios ({deliveryCount})
-              </Button>
-            </Box>
-
+          {/* Quick Search */}
+          <Box sx={{ minWidth: { xs: '100%', sm: 300 } }}>
             <TextField
               size="small"
+              fullWidth
               placeholder="Buscar mesa, comanda o plato..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
@@ -1139,11 +1037,11 @@ export default function KitchenScreen() {
                       <SearchIcon fontSize="small" sx={{ color: '#94a3b8' }} />
                     </InputAdornment>
                   ),
+                  sx: { borderRadius: '10px', bgcolor: '#f8fafc', fontWeight: 600 },
                 },
               }}
-              sx={{ width: { xs: '100%', sm: 220 } }}
             />
-          </Stack>
+          </Box>
         </Box>
       </Paper>
 

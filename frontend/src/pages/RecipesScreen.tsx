@@ -85,8 +85,7 @@ const CULINARY_UNITS: { value: string; label: string; group: string }[] = [
   { value: 'Cucharada', label: 'Cucharada (15 ml)', group: 'Volumen' }
 ];
 
-// Available Stations & Allergens
-const STATIONS = ['PARRILLA', 'HORNO', 'COCINA', 'BAR', 'ENSALADAS', 'REPOSTERÍA'];
+// Available Allergens
 const AVAILABLE_ALLERGENS = [
   'Gluten',
   'Lácteos',
@@ -197,7 +196,6 @@ export default function RecipesScreen() {
   // Filters
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('TODAS');
-  const [selectedStation, setSelectedStation] = useState('TODAS');
   const [selectedType, setSelectedType] = useState('TODAS');
   const [marginFilter, setMarginFilter] = useState('TODOS');
   const [viewMode, setViewMode] = useState<'CARDS' | 'TABLE'>('CARDS');
@@ -430,11 +428,6 @@ export default function RecipesScreen() {
         if (cat !== selectedCategory) return false;
       }
 
-      // Station filter
-      if (selectedStation !== 'TODAS' && r.station !== selectedStation) {
-        return false;
-      }
-
       // Type filter (Plato menú vs Sub-receta)
       if (selectedType !== 'TODAS') {
         const type = r.recipeType || 'PLATO_MENU';
@@ -448,7 +441,7 @@ export default function RecipesScreen() {
 
       return true;
     });
-  }, [recipes, inventory, searchQuery, selectedCategory, selectedStation, selectedType, marginFilter, getRecipeFinancials]);
+  }, [recipes, inventory, searchQuery, selectedCategory, selectedType, marginFilter, getRecipeFinancials]);
 
   // Open Create Modal
   const handleOpenCreateModal = () => {
@@ -1353,11 +1346,11 @@ export default function RecipesScreen() {
           {/* BARRA DE HERRAMIENTAS Y FILTROS */}
           <Paper elevation={0} sx={{ p: 2, mb: 3, border: '1px solid #e2e8f0', borderRadius: '18px', bgcolor: '#ffffff' }}>
             <Grid container spacing={1.5} sx={{ alignItems: 'center' }}>
-              <Grid size={{ xs: 12, md: 3.5 }}>
+              <Grid size={{ xs: 12, md: 4.5 }}>
                 <TextField
                   fullWidth
                   size="small"
-                  placeholder="Buscar por plato, ingrediente o estación..."
+                  placeholder="Buscar por platillo, insumo o receta..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   slotProps={{
@@ -1373,7 +1366,7 @@ export default function RecipesScreen() {
                 />
               </Grid>
 
-              <Grid size={{ xs: 6, sm: 3, md: 2 }}>
+              <Grid size={{ xs: 6, sm: 3, md: 2.5 }}>
                 <TextField
                   select
                   fullWidth
@@ -1390,24 +1383,7 @@ export default function RecipesScreen() {
                 </TextField>
               </Grid>
 
-              <Grid size={{ xs: 6, sm: 3, md: 2 }}>
-                <TextField
-                  select
-                  fullWidth
-                  size="small"
-                  label="Estación de Cocina"
-                  value={selectedStation}
-                  onChange={(e) => setSelectedStation(e.target.value)}
-                  slotProps={{ input: { sx: { borderRadius: '12px', bgcolor: '#f8fafc', fontWeight: 700 } } }}
-                >
-                  <MenuItem value="TODAS">Todas las Estaciones</MenuItem>
-                  {STATIONS.map(s => (
-                    <MenuItem key={s} value={s}>{s}</MenuItem>
-                  ))}
-                </TextField>
-              </Grid>
-
-              <Grid size={{ xs: 6, sm: 3, md: 2 }}>
+              <Grid size={{ xs: 6, sm: 3, md: 2.5 }}>
                 <TextField
                   select
                   fullWidth
@@ -1608,7 +1584,6 @@ export default function RecipesScreen() {
                 onClick={() => {
                   setSearchQuery('');
                   setSelectedCategory('TODAS');
-                  setSelectedStation('TODAS');
                   setMarginFilter('TODOS');
                   setSelectedType('TODAS');
                 }}
@@ -1663,13 +1638,8 @@ export default function RecipesScreen() {
                                 )}
                               </Box>
                               <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mt: 0.4 }}>
-                                <Chip
-                                  label={recipe.station || 'COCINA'}
-                                  size="small"
-                                  sx={{ height: 20, fontSize: '0.65rem', fontWeight: 800, bgcolor: '#f1f5f9', color: '#475569' }}
-                                />
                                 <Typography variant="caption" sx={{ color: '#64748b', fontWeight: 700 }}>
-                                  • {recipe.category || 'General'} • {recipe.preparationTimeMinutes || 15} min
+                                  {recipe.category || 'General'} • {recipe.preparationTimeMinutes || 15} min
                                 </Typography>
                               </Box>
                             </Box>
@@ -1903,7 +1873,7 @@ export default function RecipesScreen() {
                 <TableHead sx={{ bgcolor: '#f8fafc' }}>
                   <TableRow>
                     <TableCell sx={{ fontWeight: 800, color: '#475569' }}>Plato / Receta</TableCell>
-                    <TableCell sx={{ fontWeight: 800, color: '#475569' }}>Estación</TableCell>
+                    <TableCell sx={{ fontWeight: 800, color: '#475569' }}>Categoría</TableCell>
                     <TableCell align="center" sx={{ fontWeight: 800, color: '#475569' }}>Porciones Bodega</TableCell>
                     <TableCell align="right" sx={{ fontWeight: 800, color: '#475569' }}>Costo Total</TableCell>
                     <TableCell align="right" sx={{ fontWeight: 800, color: '#475569' }}>Precio Venta</TableCell>
@@ -1928,7 +1898,7 @@ export default function RecipesScreen() {
                           </Typography>
                         </TableCell>
                         <TableCell>
-                          <Chip label={recipe.station || 'COCINA'} size="small" sx={{ height: 20, fontSize: '0.65rem', fontWeight: 800, bgcolor: '#f1f5f9' }} />
+                          <Chip label={recipe.category || 'General'} size="small" sx={{ height: 20, fontSize: '0.65rem', fontWeight: 800, bgcolor: '#f1f5f9' }} />
                         </TableCell>
                         <TableCell align="center">
                           <Chip
@@ -2379,21 +2349,6 @@ export default function RecipesScreen() {
                   select
                   fullWidth
                   size="small"
-                  label="Estación de Cocina"
-                  value={editingRecipe.station || 'COCINA'}
-                  onChange={(e) => setEditingRecipe({ ...editingRecipe, station: e.target.value as any })}
-                >
-                  {STATIONS.map(s => (
-                    <MenuItem key={s} value={s}>{s}</MenuItem>
-                  ))}
-                </TextField>
-              </Grid>
-
-              <Grid size={{ xs: 6, sm: 3 }}>
-                <TextField
-                  select
-                  fullWidth
-                  size="small"
                   label="Dificultad"
                   value={editingRecipe.difficulty || 'MEDIA'}
                   onChange={(e) => setEditingRecipe({ ...editingRecipe, difficulty: e.target.value as any })}
@@ -2694,7 +2649,7 @@ export default function RecipesScreen() {
                       {fin.product?.name || printingRecipe.productName}
                     </Typography>
                     <Typography variant="caption" sx={{ color: '#64748b', fontWeight: 700 }}>
-                      Ficha de Cocina Sésamo Alimentos • Estación: {printingRecipe.station || 'COCINA'} • Dificultad: {printingRecipe.difficulty || 'MEDIA'}
+                      Ficha de Cocina Sésamo Alimentos • Dificultad: {printingRecipe.difficulty || 'MEDIA'} • {printingRecipe.preparationTimeMinutes || 15} min prep
                     </Typography>
                   </Box>
                   <Box sx={{ textAlign: 'right' }}>
