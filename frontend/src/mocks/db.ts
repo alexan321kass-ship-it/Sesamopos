@@ -1011,15 +1011,15 @@ export const mockDeliveries: DeliveryOrder[] = [
 ];
 
 export const mockSettings: StoreSettings = {
-  storeName: 'Sésamo Alimentos & Bebidas',
-  nit: '901.458.732-1',
+  storeName: 'Sésamo',
+  nit: '',
   currency: 'COP',
   taxType: 'EXENTO',
   taxRate: 0,
   defaultTipPercentage: 10,
-  address: 'Calle 10 # 40-20, El Poblado, Medellín',
-  phone: '+57 (604) 444 8899',
-  ticketFooter: '¡Gracias por disfrutar en Sésamo! Vuelve pronto.',
+  address: '',
+  phone: '',
+  ticketFooter: '¡Gracias por su visita!',
   autoPrintReceipt: false,
   logoUrl: ''
 };

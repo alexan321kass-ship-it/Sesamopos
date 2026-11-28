@@ -30,17 +30,17 @@ model User {
 }
 
 model StaffShift {
-  id          String   @id @default(uuid())
+  id          String  @id @default(uuid())
   staffId     String
   staffName   String
   role        String
   date        String
   checkIn     String
   checkOut    String?
-  status      String   @default("ACTIVO")
-  hoursWorked Float    @default(0)
+  status      String  @default("ACTIVO")
+  hoursWorked Float   @default(0)
   notes       String?
-  user        User?    @relation(fields: [staffId], references: [id], onDelete: Cascade)
+  user        User    @relation(fields: [staffId], references: [id], onDelete: Cascade)
 }
 
 model Category {
@@ -64,9 +64,9 @@ model Product {
   calories    String?
   isAvailable Boolean     @default(true)
   isActive    Boolean     @default(true)
-  category    Category?   @relation(fields: [categoryId], references: [id])
   categoryId  String?
   orderItems  OrderItem[]
+  category    Category?   @relation(fields: [categoryId], references: [id])
 }
 
 model Table {
@@ -99,29 +99,29 @@ model Order {
   tax           Float?      @default(0)
   total         Float       @default(0)
   paymentMethod String?
-  user          User?       @relation(fields: [userId], references: [id])
   userId        String?
+  user          User?       @relation(fields: [userId], references: [id])
   orderItems    OrderItem[]
 }
 
 model OrderItem {
   id        String  @id @default(uuid())
-  order     Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
   orderId   String
-  product   Product @relation(fields: [productId], references: [id])
   productId String
   quantity  Int     @default(1)
   price     Float
+  order     Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product   Product @relation(fields: [productId], references: [id])
 }
 
 model CashRegister {
-  id            String   @id @default(uuid())
-  name          String   @default("Caja Principal (POS)")
+  id            String  @id @default(uuid())
+  name          String  @default("Caja Principal (POS)")
   openedBy      String
   openedAt      Float
-  initialAmount Float    @default(0)
-  currentAmount Float    @default(0)
-  isOpen        Boolean  @default(true)
+  initialAmount Float   @default(0)
+  currentAmount Float   @default(0)
+  isOpen        Boolean @default(true)
   closedAt      Float?
   closedBy      String?
   countedCash   Float?
@@ -200,14 +200,14 @@ model Reservation {
 }
 
 model Supplier {
-  id           String   @id @default(uuid())
+  id           String  @id @default(uuid())
   name         String
   contactName  String?
   phone        String?
   email        String?
-  category     String?  @default("General")
-  leadTimeDays Int?     @default(1)
-  isActive     Boolean  @default(true)
+  category     String? @default("General")
+  leadTimeDays Int?    @default(1)
+  isActive     Boolean @default(true)
   address      String?
   taxId        String?
   notes        String?
@@ -261,3 +261,20 @@ model Customer {
   tier           String? @default("BRONCE")
   createdAt      Float
 }
+
+model SystemSetting {
+  id                   String   @id @default("default")
+  storeName            String   @default("Sésamo")
+  nit                  String   @default("")
+  currency             String   @default("COP")
+  taxType              String   @default("EXENTO")
+  taxRate              Float    @default(0)
+  defaultTipPercentage Float    @default(10)
+  address              String   @default("")
+  phone                String   @default("")
+  ticketFooter         String   @default("")
+  autoPrintReceipt     Boolean  @default(false)
+  logoUrl              String?  @default("")
+  updatedAt            Float?
+}
+

@@ -1312,6 +1312,31 @@ export class DatabaseService implements OnModuleInit {
   }
 
   async getSettings() {
+    // 1. Intentar leer desde PostgreSQL primero
+    try {
+      const record = await this.prisma.systemSetting.findUnique({
+        where: { id: 'default' },
+      });
+      if (record) {
+        return {
+          storeName: record.storeName || 'Sésamo',
+          nit: record.nit || '',
+          currency: record.currency || 'COP',
+          taxType: record.taxType || 'EXENTO',
+          taxRate: record.taxRate ?? 0,
+          defaultTipPercentage: record.defaultTipPercentage ?? 10,
+          address: record.address ?? '',
+          phone: record.phone ?? '',
+          ticketFooter: record.ticketFooter ?? '',
+          autoPrintReceipt: record.autoPrintReceipt ?? false,
+          logoUrl: record.logoUrl || '',
+        };
+      }
+    } catch (err: any) {
+      this.logger.warn(`Error leyendo settings de PostgreSQL: ${err?.message}`);
+    }
+
+    // 2. Fallback a database.json si existe
     try {
       if (fsSync.existsSync(this.dbJsonPath)) {
         const raw = await fs.readFile(this.dbJsonPath, 'utf-8');
@@ -1323,35 +1348,68 @@ export class DatabaseService implements OnModuleInit {
     } catch (err: any) {
       this.logger.warn(`Error leyendo settings de database.json: ${err?.message}`);
     }
+
+    // 3. Fallback genérico limpio (sin dirección ficticia forzada)
     return {
-      storeName: 'Sésamo Alimentos & Bebidas',
-      nit: '901.458.732-1',
+      storeName: 'Sésamo',
+      nit: '',
       currency: 'COP',
       taxType: 'EXENTO',
       taxRate: 0,
       defaultTipPercentage: 10,
-      address: 'Calle 10 # 40-20, El Poblado, Medellín',
-      phone: '+57 (604) 444 8899',
-      ticketFooter: '¡Gracias por disfrutar en Sésamo! Vuelve pronto.',
+      address: '',
+      phone: '',
+      ticketFooter: '¡Gracias por su visita!',
       autoPrintReceipt: false,
       logoUrl: '',
     };
   }
 
   async updateSettings(updates: any) {
+    const payload = {
+      storeName: updates.storeName ?? 'Sésamo',
+      nit: updates.nit ?? '',
+      currency: updates.currency ?? 'COP',
+      taxType: updates.taxType ?? 'EXENTO',
+      taxRate: typeof updates.taxRate === 'number' ? updates.taxRate : 0,
+      defaultTipPercentage: typeof updates.defaultTipPercentage === 'number' ? updates.defaultTipPercentage : 10,
+      address: updates.address !== undefined ? String(updates.address) : '',
+      phone: updates.phone !== undefined ? String(updates.phone) : '',
+      ticketFooter: updates.ticketFooter !== undefined ? String(updates.ticketFooter) : '',
+      autoPrintReceipt: Boolean(updates.autoPrintReceipt),
+      logoUrl: updates.logoUrl || '',
+      updatedAt: Date.now(),
+    };
+
+    // 1. Guardar en PostgreSQL de forma persistente
+    try {
+      await this.prisma.systemSetting.upsert({
+        where: { id: 'default' },
+        create: {
+          id: 'default',
+          ...payload,
+        },
+        update: payload,
+      });
+      this.logger.log(`⚙️ Configuración del sistema guardada en PostgreSQL permanentemente.`);
+    } catch (err: any) {
+      this.logger.error(`Error guardando settings en PostgreSQL: ${err?.message}`);
+    }
+
+    // 2. Guardar también en database.json como respaldo espejo
     try {
       let db: any = {};
       if (fsSync.existsSync(this.dbJsonPath)) {
         const raw = await fs.readFile(this.dbJsonPath, 'utf-8');
         db = JSON.parse(raw);
       }
-      db.settings = { ...(db.settings || {}), ...updates };
+      db.settings = { ...(db.settings || {}), ...payload };
       await fs.writeFile(this.dbJsonPath, JSON.stringify(db, null, 2), 'utf-8');
-      return db.settings;
     } catch (err: any) {
-      this.logger.error(`Error guardando settings en database.json: ${err?.message}`);
-      throw err;
+      this.logger.warn(`Error guardando espejo de settings en database.json: ${err?.message}`);
     }
+
+    return payload;
   }
 }
 
