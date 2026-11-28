@@ -354,12 +354,29 @@ export const saveStoredReservations = (reservations: Reservation[]) => {
 let memoryDeliveriesCache: DeliveryOrder[] | null = null;
 export const getStoredDeliveries = (): DeliveryOrder[] => {
   if (memoryDeliveriesCache) return memoryDeliveriesCache;
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      const raw = localStorage.getItem('sesamo_deliveries');
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) {
+          memoryDeliveriesCache = parsed;
+          return memoryDeliveriesCache;
+        }
+      }
+    }
+  } catch (e) {}
   memoryDeliveriesCache = [];
   return memoryDeliveriesCache;
 };
 
 export const saveStoredDeliveries = (deliveries: DeliveryOrder[]) => {
   memoryDeliveriesCache = deliveries;
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      localStorage.setItem('sesamo_deliveries', JSON.stringify(deliveries));
+    }
+  } catch (e) {}
   notifyRealtimeEvent('sesamo_deliveries_updated');
 };
 
@@ -2117,6 +2134,11 @@ export const mockApi = {
           const data = await response.json();
           if (Array.isArray(data)) {
             memoryDeliveriesCache = data;
+            try {
+              if (typeof window !== 'undefined' && window.localStorage) {
+                localStorage.setItem('sesamo_deliveries', JSON.stringify(data));
+              }
+            } catch (e) {}
             return data;
           }
         }

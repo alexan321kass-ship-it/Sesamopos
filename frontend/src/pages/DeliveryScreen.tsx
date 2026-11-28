@@ -106,9 +106,9 @@ export default function DeliveryScreen() {
     severity: 'success',
   });
 
-  const loadData = async () => {
+  const loadData = async (isInitial = false) => {
     try {
-      setLoading(true);
+      if (isInitial) setLoading(true);
       const [delList, prodList, custList, staffList] = await Promise.all([
         mockApi.deliveries.getAll(),
         mockApi.products.getAll(),
@@ -122,20 +122,20 @@ export default function DeliveryScreen() {
     } catch (err) {
       console.error('Error cargando domicilios:', err);
     } finally {
-      setLoading(false);
+      if (isInitial) setLoading(false);
     }
   };
 
   useEffect(() => {
-    loadData();
+    loadData(true);
 
-    const handleUpdate = () => loadData();
+    const handleUpdate = () => loadData(false);
     window.addEventListener('sesamo_deliveries_updated', handleUpdate);
     window.addEventListener('sesamo_order_created', handleUpdate);
     window.addEventListener('sesamo_cash_updated', handleUpdate);
 
-    // Heartbeat de sincronización periódica en vivo para tablets y terminales
-    const interval = setInterval(() => loadData(), 3000);
+    // Heartbeat de sincronización periódica en segundo plano sin reiniciar interfaz
+    const interval = setInterval(() => loadData(false), 15000);
 
     return () => {
       window.removeEventListener('sesamo_deliveries_updated', handleUpdate);
@@ -987,7 +987,7 @@ export default function DeliveryScreen() {
           <Button
             variant="outlined"
             startIcon={<RefreshIcon />}
-            onClick={loadData}
+            onClick={() => loadData(false)}
             sx={{ fontWeight: 800, borderRadius: '12px', textTransform: 'none' }}
           >
             Actualizar

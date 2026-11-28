@@ -2076,7 +2076,7 @@ export default function RecipesScreen() {
                             {prod.name}
                           </Typography>
                           <Typography variant="caption" sx={{ color: '#64748b', fontWeight: 600 }}>
-                            SKU: {prod.sku || 'N/A'} • {prod.category || 'General'}
+                            SKU: {prod.sku || 'N/A'} • {prod.categoryId ? `Cat: ${prod.categoryId}` : 'Menú General'}
                           </Typography>
                         </Box>
                         <Chip
