@@ -468,7 +468,7 @@ export default function CatalogScreen() {
   const currentMargin = currentPrice > 0 ? Math.round((currentProfit / currentPrice) * 100) : 0;
 
   // URL del menú digital
-  const publicMenuUrl = `${window.location.origin}/menu`;
+  const publicMenuUrl = `${window.location.origin}${window.location.pathname.replace(/\/$/, '')}/#/menu`;
 
   return (
     <Box sx={{ pb: 6 }}>

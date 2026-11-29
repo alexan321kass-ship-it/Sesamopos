@@ -39,7 +39,8 @@ export class ErrorBoundary extends Component<Props, State> {
     } catch (e) {
       console.error(e);
     }
-    window.location.href = '/login';
+    window.location.hash = '#/login';
+    window.location.reload();
   };
 
   private handleResetDataAndSession = () => {
@@ -49,7 +50,8 @@ export class ErrorBoundary extends Component<Props, State> {
     } catch (e) {
       console.error(e);
     }
-    window.location.href = '/login';
+    window.location.hash = '#/login';
+    window.location.reload();
   };
 
   public render() {
