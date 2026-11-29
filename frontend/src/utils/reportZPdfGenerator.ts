@@ -78,14 +78,28 @@ export function generateReportZPdf(data: ReportZPdfPayload): jsPDF {
   doc.setTextColor(255, 255, 255);
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(16);
-  doc.text(data.businessName || 'SÉSAMO ALIMENTOS', margin + 6, y + 9);
+  doc.text((data.businessName || 'SÉSAMO').toUpperCase(), margin + 6, y + 9);
 
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(8.5);
   doc.setTextColor(217, 249, 157); // lime-200
-  doc.text(`NIT: ${data.nit || '901.482.391-4'} • Régimen Común`, margin + 6, y + 15);
-  doc.text(`${data.address || 'Calle 10 # 35-12, El Poblado, Medellín'} • Tel: ${data.phone || '(604) 444-7372'}`, margin + 6, y + 20);
-  doc.text('Sistema de Gestión POS • Sesamo Cloud', margin + 6, y + 25);
+
+  let headerLineY = y + 15;
+  if (data.nit) {
+    doc.text(`NIT: ${data.nit} • Régimen Común`, margin + 6, headerLineY);
+    headerLineY += 5;
+  }
+
+  const contactParts: string[] = [];
+  if (data.address) contactParts.push(data.address);
+  if (data.phone) contactParts.push(`Tel: ${data.phone}`);
+
+  if (contactParts.length > 0) {
+    doc.text(contactParts.join(' • '), margin + 6, headerLineY);
+    headerLineY += 5;
+  }
+
+  doc.text('Sistema de Gestión POS • Sesamo Cloud', margin + 6, headerLineY);
 
   // Right Title Box inside banner
   doc.setFont('helvetica', 'bold');

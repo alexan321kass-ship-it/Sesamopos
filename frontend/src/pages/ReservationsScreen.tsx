@@ -59,7 +59,7 @@ import {
   GridView as GridViewIcon,
   ViewList as TableViewIcon,
 } from '@mui/icons-material';
-import { mockApi } from '../services/mockApi';
+import { mockApi, getStoredSettings } from '../services/mockApi';
 import { Reservation, ReservationStatus, Table as RestaurantTable, Customer } from '../types';
 import { parseDateOrTimestamp, getColombiaDateStr } from '../utils/timeUtils';
 
@@ -370,7 +370,8 @@ export default function ReservationsScreen() {
       ? `\n💵 *Anticipo acreditado:* $${reservation.depositAmount.toLocaleString()} COP`
       : '';
 
-    const text = `¡Hola ${reservation.customerName}! 🌿🍽️\n\nTe confirmamos con mucho gusto tu reserva en *Restaurante Sésamo*:\n\n📅 *Fecha:* ${dateStr}\n⏰ *Hora:* ${timeStr}\n👥 *Comensales:* ${reservation.guestCount} personas\n🪑 *Mesa asignada:* ${reservation.tableName || 'Salón Principal'}${occasionInfo}${depositInfo}\n\n📍 *Ubicación:* Calle 10 # 35-12, El Poblado, Medellín\n⚠️ *Nota:* Disponemos de 15 minutos de tolerancia para tu llegada.\n\n¡El equipo culinario de Sésamo te espera con los brazos abiertos!`;
+    const storeAddress = getStoredSettings()?.address || 'Restaurante Sésamo';
+    const text = `¡Hola ${reservation.customerName}! 🌿🍽️\n\nTe confirmamos con mucho gusto tu reserva en *Restaurante Sésamo*:\n\n📅 *Fecha:* ${dateStr}\n⏰ *Hora:* ${timeStr}\n👥 *Comensales:* ${reservation.guestCount} personas\n🪑 *Mesa asignada:* ${reservation.tableName || 'Salón Principal'}${occasionInfo}${depositInfo}\n\n📍 *Ubicación:* ${storeAddress}\n⚠️ *Nota:* Disponemos de 15 minutos de tolerancia para tu llegada.\n\n¡El equipo culinario de Sésamo te espera con los brazos abiertos!`;
 
     setWhatsAppModalReservation(reservation);
     setCustomWhatsAppMsg(text);

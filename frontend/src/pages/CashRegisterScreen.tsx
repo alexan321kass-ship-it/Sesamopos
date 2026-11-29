@@ -58,7 +58,7 @@ import {
 } from '@mui/icons-material';
 import { mockApi } from '../services/mockApi';
 import { useAuthStore } from '../store/authStore';
-import { CashRegister, Order, DeliveryOrder, Table as RestaurantTable } from '../types';
+import { CashRegister, Order, DeliveryOrder, Table as RestaurantTable, StoreSettings } from '../types';
 import BillingModal from '../components/BillingModal';
 import { parseDateOrTimestamp } from '../utils/timeUtils';
 import { downloadReportZPdf, ReportZPdfPayload } from '../utils/reportZPdfGenerator';
@@ -72,6 +72,7 @@ export default function CashRegisterScreen() {
   const [deliveries, setDeliveries] = useState<DeliveryOrder[]>([]);
   const [manualMovements, setManualMovements] = useState<any[]>([]);
   const [closuresHistory, setClosuresHistory] = useState<any[]>([]);
+  const [storeSettings, setStoreSettings] = useState<StoreSettings | null>(null);
   const [loading, setLoading] = useState(false);
 
   // Billing modal in cash register
@@ -137,13 +138,14 @@ export default function CashRegisterScreen() {
   const loadData = async (showSpinner = false) => {
     if (showSpinner) setLoading(true);
     try {
-      const [reg, allOrders, movs, allDeliveries, history, allTables] = await Promise.all([
+      const [reg, allOrders, movs, allDeliveries, history, allTables, settings] = await Promise.all([
         mockApi.cash.getCurrentRegister(),
         mockApi.orders.getAll(),
         mockApi.cash.getMovements(),
         mockApi.deliveries.getAll(),
         mockApi.cash.getHistory(),
         mockApi.tables.getAll(),
+        mockApi.settings.get(),
       ]);
       setCurrentRegister(reg || null);
       setOrders(allOrders || []);
@@ -151,6 +153,7 @@ export default function CashRegisterScreen() {
       setDeliveries(allDeliveries || []);
       setClosuresHistory(history || []);
       setTables(allTables || []);
+      setStoreSettings(settings || null);
     } catch (e) {
       console.error('Error cargando caja:', e);
     } finally {
@@ -165,12 +168,14 @@ export default function CashRegisterScreen() {
     window.addEventListener('sesamo_deliveries_updated', () => loadData());
     window.addEventListener('sesamo_tables_updated', () => loadData());
     window.addEventListener('sesamo_bill_requested', () => loadData());
+    window.addEventListener('sesamo_settings_updated', () => loadData());
     return () => {
       window.removeEventListener('sesamo_order_updated', () => loadData());
       window.removeEventListener('sesamo_cash_updated', () => loadData());
       window.removeEventListener('sesamo_deliveries_updated', () => loadData());
       window.removeEventListener('sesamo_tables_updated', () => loadData());
       window.removeEventListener('sesamo_bill_requested', () => loadData());
+      window.removeEventListener('sesamo_settings_updated', () => loadData());
     };
   }, []);
 
@@ -233,6 +238,12 @@ export default function CashRegisterScreen() {
         completedDeliveriesCount: completedDeliveries.length,
         orders: paidOrders,
         deliveries: completedDeliveries,
+        businessInfo: {
+          storeName: storeSettings?.storeName || 'Sésamo',
+          nit: storeSettings?.nit || '',
+          address: storeSettings?.address || '',
+          phone: storeSettings?.phone || '',
+        },
       };
 
       await mockApi.cash.closeRegister(countedCash, closeNotes, snapshot);
@@ -249,6 +260,10 @@ export default function CashRegisterScreen() {
   // Generar y descargar Reporte Z actual en PDF
   const handleDownloadCurrentZPdf = () => {
     const reportData: ReportZPdfPayload = {
+      businessName: storeSettings?.storeName || 'SÉSAMO',
+      nit: storeSettings?.nit || '',
+      address: storeSettings?.address || '',
+      phone: storeSettings?.phone || '',
       reportNumber: `Z-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}`,
       cajero: currentRegister?.openedBy || user?.name || 'Cajero Responsable',
       openedAt: shiftStart,
@@ -310,8 +325,13 @@ export default function CashRegisterScreen() {
     const snap = h.snapshot || {};
     const histOrders = snap.orders || [];
     const histDeliveries = snap.deliveries || [];
+    const bInfo = snap.businessInfo || {};
 
     const reportData: ReportZPdfPayload = {
+      businessName: bInfo.storeName || storeSettings?.storeName || 'SÉSAMO',
+      nit: bInfo.nit !== undefined ? bInfo.nit : (storeSettings?.nit || ''),
+      address: bInfo.address !== undefined ? bInfo.address : (storeSettings?.address || ''),
+      phone: bInfo.phone !== undefined ? bInfo.phone : (storeSettings?.phone || ''),
       reportNumber: `Z-${h.id ? String(h.id).slice(-8) : 'HIST'}`,
       cajero: h.closedBy || h.openedBy || 'Cajero',
       openedAt: h.openedAt,
@@ -2028,14 +2048,23 @@ export default function CashRegisterScreen() {
                     sx={{ width: 100, height: 'auto', mx: 'auto', mb: 1, display: 'block', filter: 'grayscale(100%) contrast(150%)' }}
                   />
                   <Typography variant="subtitle1" sx={{ fontWeight: 900, fontFamily: 'monospace' }}>
-                    RESTAURANTE SÉSAMO
+                    {storeSettings?.storeName?.toUpperCase() || 'RESTAURANTE SÉSAMO'}
                   </Typography>
-                  <Typography variant="caption" sx={{ display: 'block', fontFamily: 'monospace' }}>
-                    NIT: 901.482.391-4 • RÉGIMEN COMÚN
-                  </Typography>
-                  <Typography variant="caption" sx={{ display: 'block', fontFamily: 'monospace' }}>
-                    Calle 10 # 35-12, El Poblado, Medellín
-                  </Typography>
+                  {storeSettings?.nit ? (
+                    <Typography variant="caption" sx={{ display: 'block', fontFamily: 'monospace' }}>
+                      NIT: {storeSettings.nit} • RÉGIMEN COMÚN
+                    </Typography>
+                  ) : null}
+                  {storeSettings?.address ? (
+                    <Typography variant="caption" sx={{ display: 'block', fontFamily: 'monospace' }}>
+                      {storeSettings.address}
+                    </Typography>
+                  ) : null}
+                  {storeSettings?.phone ? (
+                    <Typography variant="caption" sx={{ display: 'block', fontFamily: 'monospace' }}>
+                      Tel: {storeSettings.phone}
+                    </Typography>
+                  ) : null}
                   <Divider sx={{ my: 1, borderColor: '#000' }} />
                   <Typography variant="subtitle2" sx={{ fontWeight: 900, fontFamily: 'monospace' }}>
                     REPORTE Z - CIERRE DE CAJA
@@ -2269,8 +2298,19 @@ export default function CashRegisterScreen() {
               }}
             >
               <Box sx={{ textAlign: 'center', mb: 1.5 }}>
-                <Typography variant="subtitle2" sx={{ fontWeight: 900, fontFamily: 'monospace' }}>RESTAURANTE SÉSAMO</Typography>
-                <Typography variant="caption" sx={{ display: 'block', fontFamily: 'monospace' }}>NIT: 901.482.391-4</Typography>
+                <Typography variant="subtitle2" sx={{ fontWeight: 900, fontFamily: 'monospace' }}>
+                  {(selectedHistoricalZ.snapshot?.businessInfo?.storeName || storeSettings?.storeName || 'RESTAURANTE SÉSAMO').toUpperCase()}
+                </Typography>
+                {(selectedHistoricalZ.snapshot?.businessInfo?.nit || storeSettings?.nit) && (
+                  <Typography variant="caption" sx={{ display: 'block', fontFamily: 'monospace' }}>
+                    NIT: {selectedHistoricalZ.snapshot?.businessInfo?.nit || storeSettings?.nit}
+                  </Typography>
+                )}
+                {(selectedHistoricalZ.snapshot?.businessInfo?.address || storeSettings?.address) && (
+                  <Typography variant="caption" sx={{ display: 'block', fontFamily: 'monospace' }}>
+                    {selectedHistoricalZ.snapshot?.businessInfo?.address || storeSettings?.address}
+                  </Typography>
+                )}
                 <Typography variant="caption" sx={{ display: 'block', fontFamily: 'monospace' }}>
                   Cajero: {selectedHistoricalZ.openedBy || selectedHistoricalZ.closedBy}
                 </Typography>

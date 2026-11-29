@@ -243,7 +243,7 @@ export default function PublicMenu() {
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.8 }}>
                 <LocationIcon sx={{ color: '#84cc16', fontSize: 18 }} />
                 <Typography variant="body2" sx={{ fontWeight: 600 }}>
-                  {settings?.address || 'El Poblado & Laureles, Medellín'}
+                  {settings?.address || 'Sésamo'}
                 </Typography>
               </Box>
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.8 }}>
