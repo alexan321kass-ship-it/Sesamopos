@@ -475,7 +475,8 @@ export default function CatalogScreen() {
   const currentMargin = currentPrice > 0 ? Math.round((currentProfit / currentPrice) * 100) : 0;
 
   // URL del menú digital
-  const publicMenuUrl = `${window.location.origin}${window.location.pathname.replace(/\/$/, '')}/#/menu`;
+  const basePath = window.location.pathname.replace(/\/index\.html$/i, '').replace(/\/+$/, '');
+  const publicMenuUrl = `${window.location.origin}${basePath}/#/menu`;
 
   return (
     <Box sx={{ pb: 6 }}>
@@ -2188,7 +2189,7 @@ export default function CatalogScreen() {
           <Button
             variant="contained"
             startIcon={<OpenInNewIcon />}
-            onClick={() => window.open('/menu', '_blank')}
+            onClick={() => window.open(publicMenuUrl, '_blank')}
             sx={{ borderRadius: '12px', fontWeight: 800, bgcolor: '#1e290b', '&:hover': { bgcolor: '#2d3e11' } }}
           >
             Abrir Vista Previa Cliente
