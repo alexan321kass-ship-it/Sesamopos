@@ -352,7 +352,7 @@ export default function MainLayout() {
   const drawer = (
     <div>
       <Toolbar sx={{ gap: 1.5, py: 1 }}>
-        <Box component="img" src="/logo.png" alt="Sésamo Alimentos" sx={{ height: 60, width: 'auto' }} />
+        <Box component="img" src="./logo.png" alt="Sésamo Alimentos" sx={{ height: 60, width: 'auto' }} />
         <Box>
           <Typography variant="subtitle1" noWrap component="div" sx={{ fontWeight: 800, color: 'primary.main', lineHeight: 1.1 }}>
             Sésamo

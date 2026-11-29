@@ -455,7 +455,7 @@ export default function BillingModal({ open, onClose, order, table, onPaymentSuc
               <Box sx={{ textAlign: 'center', mb: 2 }}>
                 <Box
                   component="img"
-                  src="/logo.png"
+                  src="./logo.png"
                   alt="Sésamo Logo"
                   sx={{
                     width: ticketWidth === '58mm' ? 85 : 120,

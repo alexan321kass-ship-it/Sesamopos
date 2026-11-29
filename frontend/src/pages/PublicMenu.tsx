@@ -139,7 +139,7 @@ export default function PublicMenu() {
             >
               <Box
                 component="img"
-                src="/logo.png"
+                src="./logo.png"
                 alt="Sésamo Alimentos"
                 sx={{
                   height: { xs: 44, sm: 52 },

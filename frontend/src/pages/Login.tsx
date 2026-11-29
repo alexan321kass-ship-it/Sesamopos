@@ -107,7 +107,7 @@ export default function Login() {
           <Box sx={{ mb: 3, textAlign: 'center' }}>
             <Box
               component="img"
-              src="/logo.png"
+              src="./logo.png"
               alt="Sésamo Alimentos"
               sx={{
                 height: 125,
