@@ -41,6 +41,12 @@ function App() {
       const url = getApiUrl();
       fetch(url, { method: 'GET', mode: 'no-cors' }).catch(() => {});
     } catch (e) {}
+
+    // Si alguien entra por URL directa sin hash (ej. /pos/menu o /pos/menu/), redirigir limpiamente a #/menu
+    const cleanPath = window.location.pathname.replace(/\/+$/, '');
+    if (cleanPath.endsWith('/menu') && !window.location.hash.includes('menu')) {
+      window.location.hash = '#/menu';
+    }
   }, []);
 
   return (
@@ -56,6 +62,7 @@ function App() {
             
             {/* Acceso exclusivo para clientes escaneando el código QR en mesa */}
             <Route path="/menu" element={<PublicMenu />} />
+            <Route path="menu" element={<PublicMenu />} />
             
             {/* Inicio de sesión para personal administrativo / empleados */}
             <Route path="/login" element={<Login />} />

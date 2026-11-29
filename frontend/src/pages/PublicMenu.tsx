@@ -74,31 +74,40 @@ export default function PublicMenu() {
         mockApi.categories.getAll(),
         mockApi.settings.get()
       ]);
-      setProducts(prods.filter(p => p.isActive));
-      setCategories(cats.filter(c => c.isActive));
-      setSettings(sets);
+      const safeProds = Array.isArray(prods) ? prods.filter(p => p && p.isActive !== false) : [];
+      const safeCats = Array.isArray(cats) ? cats.filter(c => c && c.isActive !== false) : [];
+      setProducts(safeProds);
+      setCategories(safeCats);
+      setSettings(sets || null);
     } catch (err) {
       console.error('Error al cargar menú digital:', err);
     }
   };
 
-  // Filtered Products
+  // Filtered Products con validación robusta contra nulos
   const filteredProducts = useMemo(() => {
+    if (!Array.isArray(products)) return [];
     return products.filter(product => {
+      if (!product) return false;
       const matchesCategory = selectedCategory === 'ALL' || product.categoryId === selectedCategory;
+      const search = (searchTerm || '').trim().toLowerCase();
+      const pName = (product.name || '').toLowerCase();
+      const pDesc = (product.description || '').toLowerCase();
+      const tagsList = Array.isArray(product.tags) ? product.tags : [];
+
       const matchesSearch =
-        !searchTerm.trim() ||
-        product.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        product.description.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        (product.tags && product.tags.some(t => t.toLowerCase().includes(searchTerm.toLowerCase())));
+        !search ||
+        pName.includes(search) ||
+        pDesc.includes(search) ||
+        tagsList.some(t => typeof t === 'string' && t.toLowerCase().includes(search));
 
       let matchesTag = true;
       if (selectedTag === 'RECOMMENDED') {
-        matchesTag = Boolean(product.rating && product.rating >= 4.8);
+        matchesTag = Boolean(product.rating && Number(product.rating) >= 4.8);
       } else if (selectedTag === 'VEGAN') {
-        matchesTag = Boolean(product.tags && product.tags.some(t => t.toLowerCase().includes('vegan') || t.toLowerCase().includes('vegetar')));
+        matchesTag = Boolean(tagsList.some(t => typeof t === 'string' && (t.toLowerCase().includes('vegan') || t.toLowerCase().includes('vegetar'))));
       } else if (selectedTag === 'GLUTEN_FREE') {
-        matchesTag = Boolean(product.tags && product.tags.some(t => t.toLowerCase().includes('gluten') || t.toLowerCase().includes('celiac')));
+        matchesTag = Boolean(tagsList.some(t => typeof t === 'string' && (t.toLowerCase().includes('gluten') || t.toLowerCase().includes('celiac'))));
       }
 
       return matchesCategory && matchesSearch && matchesTag;
@@ -411,23 +420,31 @@ export default function PublicMenu() {
           >
             <RestaurantIcon sx={{ fontSize: 52, color: '#65a30d', mb: 1.5 }} />
             <Typography variant="h6" sx={{ color: '#ffffff', fontWeight: 800, mb: 1 }}>
-              No se encontraron platillos con esos criterios
+              {products.length === 0 ? 'Carta de Menú en Preparación' : 'No se encontraron platillos con esos criterios'}
             </Typography>
             <Typography variant="body2" sx={{ color: '#94a3b8', mb: 2.5 }}>
-              Intenta buscando con otra palabra o quitando los filtros de categoría.
+              {products.length === 0 
+                ? 'El restaurante está preparando y dando de alta los platillos de su carta. ¡Visítanos pronto!' 
+                : 'Intenta buscando con otra palabra o quitando los filtros de categoría.'}
             </Typography>
-            <Button
-              variant="outlined"
-              onClick={() => { setSelectedCategory('ALL'); setSearchTerm(''); setSelectedTag('ALL'); }}
-              sx={{ color: '#84cc16', borderColor: '#84cc16', borderRadius: '12px', fontWeight: 700 }}
-            >
-              Ver Toda la Carta
-            </Button>
+            {products.length > 0 && (
+              <Button
+                variant="outlined"
+                onClick={() => { setSelectedCategory('ALL'); setSearchTerm(''); setSelectedTag('ALL'); }}
+                sx={{ color: '#84cc16', borderColor: '#84cc16', borderRadius: '12px', fontWeight: 700 }}
+              >
+                Ver Toda la Carta
+              </Button>
+            )}
           </Paper>
         ) : (
           <Grid container spacing={3}>
             {filteredProducts.map(product => {
-              const category = categories.find(c => c.id === product.categoryId);
+              if (!product) return null;
+              const category = categories.find(c => c && c.id === product.categoryId);
+              const price = Number(product.price) || 0;
+              const rating = Number(product.rating) || 0;
+              const tagsList = Array.isArray(product.tags) ? product.tags : [];
 
               return (
                 <Grid size={{ xs: 12, sm: 6, md: 4, lg: 3 }} key={product.id}>
@@ -456,7 +473,7 @@ export default function PublicMenu() {
                       <CardMedia
                         component="img"
                         image={product.imageUrl || 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&w=800&q=80'}
-                        alt={product.name}
+                        alt={product.name || 'Platillo'}
                         sx={{
                           position: 'absolute',
                           top: 0,
@@ -525,11 +542,11 @@ export default function PublicMenu() {
 
                       {/* Rating & Calories */}
                       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1.2 }}>
-                        {product.rating && (
+                        {rating > 0 && (
                           <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.4 }}>
                             <StarIcon sx={{ color: '#facc15', fontSize: 16 }} />
                             <Typography variant="caption" sx={{ color: '#facc15', fontWeight: 800, fontSize: '0.8rem' }}>
-                              {product.rating.toFixed(1)}
+                              {rating.toFixed(1)}
                             </Typography>
                           </Box>
                         )}
@@ -564,16 +581,16 @@ export default function PublicMenu() {
                           lineHeight: 1.45
                         }}
                       >
-                        {product.description}
+                        {product.description || ''}
                       </Typography>
 
                       {/* Tags */}
-                      {product.tags && product.tags.length > 0 && (
+                      {tagsList.length > 0 && (
                         <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5 }}>
-                          {product.tags.slice(0, 3).map((tag, i) => (
+                          {tagsList.slice(0, 3).map((tag, i) => (
                             <Chip
                               key={i}
-                              label={tag}
+                              label={String(tag)}
                               size="small"
                               sx={{
                                 bgcolor: 'rgba(132, 204, 22, 0.08)',
@@ -597,7 +614,7 @@ export default function PublicMenu() {
                           Precio
                         </Typography>
                         <Typography variant="h6" sx={{ fontWeight: 900, color: '#4ade80', fontSize: '1.2rem', lineHeight: 1.1 }}>
-                          ${product.price.toLocaleString()} <Typography component="span" variant="caption" sx={{ color: '#64748b', fontSize: '0.72rem', fontWeight: 700 }}>COP</Typography>
+                          ${price.toLocaleString()} <Typography component="span" variant="caption" sx={{ color: '#64748b', fontSize: '0.72rem', fontWeight: 700 }}>COP</Typography>
                         </Typography>
                       </Box>
 
@@ -700,11 +717,11 @@ export default function PublicMenu() {
                   <Typography variant="h5" sx={{ fontWeight: 900, color: '#ffffff', lineHeight: 1.2, fontSize: { xs: '1.25rem', sm: '1.5rem' } }}>
                     {selectedProduct.name}
                   </Typography>
-                  {selectedProduct.rating && (
+                  {selectedProduct.rating != null && (
                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.6, mt: 0.5 }}>
-                      <Rating value={selectedProduct.rating} readOnly precision={0.1} size="small" sx={{ color: '#facc15' }} />
+                      <Rating value={Number(selectedProduct.rating) || 0} readOnly precision={0.1} size="small" sx={{ color: '#facc15' }} />
                       <Typography variant="caption" sx={{ color: '#facc15', fontWeight: 800 }}>
-                        {selectedProduct.rating.toFixed(1)} / 5.0 (Valoración comensales)
+                        {(Number(selectedProduct.rating) || 0).toFixed(1)} / 5.0 (Valoración comensales)
                       </Typography>
                     </Box>
                   )}
@@ -714,17 +731,17 @@ export default function PublicMenu() {
                     Precio
                   </Typography>
                   <Typography variant="h5" sx={{ fontWeight: 900, color: '#4ade80', fontSize: { xs: '1.25rem', sm: '1.5rem' } }}>
-                    ${selectedProduct.price.toLocaleString()} COP
+                    ${(Number(selectedProduct.price) || 0).toLocaleString()} COP
                   </Typography>
                 </Box>
               </Box>
 
               <Typography variant="body2" sx={{ color: '#cbd5e1', lineHeight: 1.65, mb: 2.5, fontSize: '0.92rem' }}>
-                {selectedProduct.description}
+                {selectedProduct.description || 'Deliciosa preparación artesanal elaborada con los ingredientes más frescos de la casa.'}
               </Typography>
 
               {/* Options & Variations Preview */}
-              {selectedProduct.modifiers && selectedProduct.modifiers.length > 0 && (
+              {Array.isArray(selectedProduct.modifiers) && selectedProduct.modifiers.length > 0 && (
                 <Box sx={{ mb: 2.5, p: 2, bgcolor: 'rgba(255,255,255,0.04)', borderRadius: '16px', border: '1px solid rgba(255,255,255,0.08)' }}>
                   <Typography variant="caption" sx={{ fontWeight: 800, color: '#84cc16', textTransform: 'uppercase', letterSpacing: 0.5, display: 'block', mb: 1 }}>
                     Opciones y Acompañamientos:
@@ -735,10 +752,10 @@ export default function PublicMenu() {
                         • {group.name}:
                       </Typography>
                       <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.8, mt: 0.5 }}>
-                        {group.options.map(opt => (
+                        {Array.isArray(group.options) && group.options.map(opt => (
                           <Chip
                             key={opt.id}
-                            label={`${opt.name} ${opt.price > 0 ? `(+$${opt.price.toLocaleString()})` : ''}`}
+                            label={`${opt.name} ${Number(opt.price) > 0 ? `(+$${(Number(opt.price) || 0).toLocaleString()})` : ''}`}
                             size="small"
                             sx={{
                               bgcolor: 'rgba(132, 204, 22, 0.1)',
