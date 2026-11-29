@@ -689,6 +689,10 @@ export class DatabaseService implements OnModuleInit {
             tax: Number(item.tax) || 0,
             total: Number(item.total) || 0,
             paymentMethod: item.paymentMethod ?? null,
+            paidAt: item.paidAt ? Number(item.paidAt) : null,
+            paidBy: item.paidBy ? String(item.paidBy) : null,
+            invoiceNumber: item.invoiceNumber ? String(item.invoiceNumber) : null,
+            registerId: item.registerId ? String(item.registerId) : null,
           },
         })) as unknown as T;
       case 'cashRegisters':
@@ -976,6 +980,10 @@ export class DatabaseService implements OnModuleInit {
             tax: updated.tax !== undefined ? Number(updated.tax) : undefined,
             total: updated.total !== undefined ? Number(updated.total) : undefined,
             paymentMethod: updated.paymentMethod,
+            paidAt: updated.paidAt !== undefined ? Number(updated.paidAt) : undefined,
+            paidBy: updated.paidBy !== undefined ? String(updated.paidBy) : undefined,
+            invoiceNumber: updated.invoiceNumber !== undefined ? String(updated.invoiceNumber) : undefined,
+            registerId: updated.registerId !== undefined ? String(updated.registerId) : undefined,
           },
         })) as unknown as T;
       }

@@ -1,15 +1,13 @@
-// Sésamo POS Service Worker
-const CACHE_NAME = 'sesamo-pos-v2';
+// Sésamo POS Service Worker v5 - Auto-cache refresh
+const CACHE_NAME = 'sesamo-pos-v5';
 const STATIC_ASSETS = [
-  '/',
-  '/index.html',
   '/manifest.json',
   '/logo.png',
   '/icon-512.png',
   '/icon-192.png'
 ];
 
-// Install: Cache essential shell
+// Install: Cache essential static images and skip waiting immediately
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) => {
@@ -21,13 +19,14 @@ self.addEventListener('install', (event) => {
   self.skipWaiting();
 });
 
-// Activate: Clean old caches
+// Activate: Delete ALL old caches and claim clients immediately
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys().then((keys) => {
       return Promise.all(
         keys.map((key) => {
           if (key !== CACHE_NAME) {
+            console.log('[SW] Purging old cache:', key);
             return caches.delete(key);
           }
         })
@@ -36,22 +35,29 @@ self.addEventListener('activate', (event) => {
   );
 });
 
-// Fetch: Network first with cache fallback
+// Fetch: Always bypass cache for navigation / HTML so code updates apply immediately!
 self.addEventListener('fetch', (event) => {
-  // Only handle GET requests and skip API / non-http calls
   if (event.request.method !== 'GET') return;
   
   const url = new URL(event.request.url);
   
-  // Skip backend API requests from service worker caching
+  // Skip backend API requests
   if (url.pathname.startsWith('/api') || url.port === '4000') {
     return;
   }
 
+  // Navigation requests (HTML documents): NEVER serve stale cache, always fetch fresh from network!
+  if (event.request.mode === 'navigate' || event.request.destination === 'document' || url.pathname.endsWith('index.html')) {
+    event.respondWith(
+      fetch(event.request).catch(() => caches.match('/index.html'))
+    );
+    return;
+  }
+
+  // Network first for all other assets with cache fallback
   event.respondWith(
     fetch(event.request)
       .then((networkResponse) => {
-        // Cache successful responses for static assets
         if (networkResponse && networkResponse.status === 200 && networkResponse.type === 'basic') {
           const responseToCache = networkResponse.clone();
           caches.open(CACHE_NAME).then((cache) => {
@@ -61,16 +67,7 @@ self.addEventListener('fetch', (event) => {
         return networkResponse;
       })
       .catch(() => {
-        // Fallback to cache when offline
-        return caches.match(event.request).then((cachedResponse) => {
-          if (cachedResponse) {
-            return cachedResponse;
-          }
-          // If HTML navigation request, return root index
-          if (event.request.headers.get('accept')?.includes('text/html')) {
-            return caches.match('/');
-          }
-        });
+        return caches.match(event.request);
       })
   );
 });

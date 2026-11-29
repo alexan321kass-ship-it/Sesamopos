@@ -18,10 +18,12 @@
   <body>
     <div id="root"></div>
     <script>
-      // Service Worker registration for PWA installability in Chrome / Edge
+      // Service Worker registration for PWA installability in Chrome / Edge with auto-update
       if ('serviceWorker' in navigator) {
         window.addEventListener('load', function() {
-          navigator.serviceWorker.register('./sw.js').catch(function(err) {
+          navigator.serviceWorker.register('./sw.js').then(function(reg) {
+            reg.update();
+          }).catch(function(err) {
             console.warn('Service worker registration failed:', err);
           });
         });

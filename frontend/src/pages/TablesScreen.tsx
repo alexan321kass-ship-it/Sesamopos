@@ -170,7 +170,9 @@ export default function TablesScreen() {
     };
   }, [user]);
 
-  // Find active order for a table (En autoservicio, PAGADO sigue activo hasta que se desocupa la mesa)
+  const isOrderPaid = (o?: Order | null) => Boolean(o?.paidAt) || o?.status === 'PAGADO' || Boolean(o?.paymentMethod) || Boolean(o?.invoiceNumber);
+
+  // Find active order for a table
   const getActiveOrderForTable = (table: Table): Order | undefined => {
     if (table.status === 'DISPONIBLE') return undefined;
     return orders.find(o =>
@@ -179,7 +181,7 @@ export default function TablesScreen() {
        o.tableId === table.id ||
        o.tableId === table.number.toString()) &&
       o.status !== 'CANCELADO' &&
-      !(Boolean(o.paidAt) && o.status === 'ENTREGADO' && !table.currentOrderId)
+      !(isOrderPaid(o) && o.status === 'ENTREGADO' && !table.currentOrderId)
     );
   };
 
@@ -229,7 +231,7 @@ export default function TablesScreen() {
       };
     }
 
-    const isPaid = activeOrder?.status === 'PAGADO' || Boolean(activeOrder?.paidAt);
+    const isPaid = isOrderPaid(activeOrder);
 
     if (activeOrder?.status === 'ENTREGADO') {
       return {
@@ -1203,7 +1205,7 @@ export default function TablesScreen() {
                       /* Action for Occupied / Eating Table: Fast Cobrar + Fast Adicionar */
                       <Stack direction="row" spacing={1}>
                         {canProcessPayment && (
-                          (activeOrder?.status === 'PAGADO' || Boolean(activeOrder?.paidAt)) ? (
+                          isOrderPaid(activeOrder) ? (
                             <Button
                               fullWidth
                               variant="contained"
@@ -1511,7 +1513,7 @@ export default function TablesScreen() {
                   )}
 
                   {/* DIRECT COBRAR BUTTON: Immediate payment for Cashier / Admin (Solo si no está pagada) */}
-                  {canProcessPayment && drawerActiveOrder.status !== 'PAGADO' && !drawerActiveOrder.paidAt && (
+                  {canProcessPayment && !isOrderPaid(drawerActiveOrder) && (
                     <Button
                       fullWidth
                       variant="contained"
@@ -1534,7 +1536,7 @@ export default function TablesScreen() {
                   )}
 
                   {/* VISTA AUTOSERVICIO: Cuenta ya pagada en mostrador */}
-                  {(drawerActiveOrder.status === 'PAGADO' || Boolean(drawerActiveOrder.paidAt)) && (
+                  {isOrderPaid(drawerActiveOrder) && (
                     <Box sx={{ p: 2, bgcolor: '#f0fdf4', border: '1.5px solid #86efac', borderRadius: '14px', textAlign: 'center' }}>
                       <Typography variant="subtitle2" sx={{ fontWeight: 900, color: '#15803d' }}>
                         ✅ Cuenta Pagada en Caja • Turno #{drawerActiveOrder.orderNumber}

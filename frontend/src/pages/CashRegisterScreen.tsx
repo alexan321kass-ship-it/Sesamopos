@@ -244,10 +244,12 @@ export default function CashRegisterScreen() {
   // Active shift calculations
   const shiftStart = currentRegister?.openedAt || 0;
 
+  const isOrderPaid = (o: Order) => Boolean(o.paidAt) || o.status === 'PAGADO' || Boolean(o.paymentMethod) || Boolean(o.invoiceNumber);
+
   // Pending accounts awaiting cashier checkout
   const pendingAccounts = useMemo(() => {
     return orders
-      .filter((o) => o.status !== 'PAGADO' && !o.paidAt && !o.invoiceNumber && o.status !== 'CANCELADO' && Array.isArray(o.items) && o.items.length > 0)
+      .filter((o) => !isOrderPaid(o) && o.status !== 'CANCELADO' && Array.isArray(o.items) && o.items.length > 0)
       .map((o) => {
         const associatedTable = tables.find(
           (t) => String(t.id) === String(o.tableId) || (o.tableName && t.number === Number(o.tableName.replace(/\D/g, '')))
@@ -287,7 +289,7 @@ export default function CashRegisterScreen() {
   }, [pendingAccounts]);
   const paidOrders = useMemo(() => {
     return orders.filter(o =>
-      (o.status === 'PAGADO' || Boolean(o.paidAt) || Boolean(o.invoiceNumber)) && (
+      isOrderPaid(o) && (
         o.registerId === currentRegister?.id ||
         (o.paidAt && parseDateOrTimestamp(o.paidAt) >= shiftStart) ||
         (o.createdAt && parseDateOrTimestamp(o.createdAt) >= shiftStart)

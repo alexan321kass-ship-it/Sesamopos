@@ -99,6 +99,10 @@ model Order {
   tax           Float?      @default(0)
   total         Float       @default(0)
   paymentMethod String?
+  paidAt        Float?
+  paidBy        String?
+  invoiceNumber String?
+  registerId    String?
   userId        String?
   user          User?       @relation(fields: [userId], references: [id])
   orderItems    OrderItem[]

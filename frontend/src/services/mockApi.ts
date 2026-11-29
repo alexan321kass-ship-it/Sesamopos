@@ -1638,8 +1638,13 @@ export const mockApi = {
         if (tIndex !== -1) {
           if (updatedData.status === 'LISTO') {
             tables[tIndex].status = 'PEDIDO_LISTO';
-          } else if (updatedData.status === 'PAGADO' || updatedData.status === 'ENTREGADO' || updatedData.status === 'EN_COCINA' || updatedData.status === 'EN_PREPARACION' || updatedData.status === 'CREADO') {
+          } else if (updatedData.status === 'EN_COCINA' || updatedData.status === 'EN_PREPARACION' || updatedData.status === 'CREADO') {
             tables[tIndex].status = 'OCUPADA';
+          } else if (updatedData.status === 'PAGADO') {
+            if (orders[index].status === 'ENTREGADO') {
+              tables[tIndex].status = 'DISPONIBLE';
+              tables[tIndex].currentOrderId = undefined;
+            }
           }
           saveStoredTables(tables);
         }

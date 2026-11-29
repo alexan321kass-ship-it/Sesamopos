@@ -117,8 +117,13 @@ export class OrdersService {
       if (tIndex !== -1) {
         if (updateData.status === 'LISTO') {
           tables[tIndex].status = 'PEDIDO_LISTO';
-        } else if (updateData.status === 'PAGADO' || updateData.status === 'ENTREGADO' || updateData.status === 'EN_COCINA' || updateData.status === 'EN_PREPARACION') {
+        } else if (updateData.status === 'EN_COCINA' || updateData.status === 'EN_PREPARACION') {
           tables[tIndex].status = 'OCUPADA';
+        } else if (updateData.status === 'PAGADO') {
+          if (updated.status === 'ENTREGADO') {
+            tables[tIndex].status = 'DISPONIBLE';
+            tables[tIndex].currentOrderId = null;
+          }
         }
         await this.db.setAll('tables', tables);
       }
