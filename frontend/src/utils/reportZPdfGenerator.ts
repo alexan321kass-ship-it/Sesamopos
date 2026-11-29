@@ -375,9 +375,82 @@ export function generateReportZPdf(data: ReportZPdfPayload): jsPDF {
   return doc;
 }
 
-export function downloadReportZPdf(data: ReportZPdfPayload, filename?: string) {
+/**
+ * Descarga o comparte el Reporte Z en formato PDF de forma compatible con
+ * iOS (iPhone / iPad), macOS Safari, Android y navegadores de escritorio.
+ */
+export async function downloadReportZPdf(data: ReportZPdfPayload, filename?: string): Promise<void> {
   const doc = generateReportZPdf(data);
   const cleanDate = new Date().toISOString().slice(0, 10);
   const defaultName = filename || `Reporte_Z_${data.reportNumber || 'Cierre'}_${cleanDate}.pdf`;
+
+  // 1. Generar Blob tipado específicamente como PDF
+  const rawBlob = doc.output('blob');
+  const pdfBlob = new Blob([rawBlob], { type: 'application/pdf' });
+
+  // 2. Detección de entorno Apple / iOS / Safari
+  const ua = typeof navigator !== 'undefined' ? (navigator.userAgent || '') : '';
+  const isIOS = /iPad|iPhone|iPod/.test(ua) || (typeof navigator !== 'undefined' && navigator.platform === 'MacIntel' && (navigator.maxTouchPoints || 0) > 1);
+
+  // 3. EN IPHONE / IPAD:
+  // Safari en iOS bloquea el atributo download en enlaces blob por política de WebKit.
+  // La vía nativa y estándar de Apple en iOS es la Web Share API (permite Guardar en Archivos, AirDrop, WhatsApp).
+  if (isIOS && typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+    try {
+      const file = new File([pdfBlob], defaultName, { type: 'application/pdf' });
+      if (typeof navigator.canShare === 'function' && navigator.canShare({ files: [file] })) {
+        await navigator.share({
+          files: [file],
+          title: defaultName,
+          text: `Reporte Z Fiscal ${data.reportNumber || ''} - Sésamo POS`,
+        });
+        return;
+      }
+    } catch (shareErr: any) {
+      if (shareErr.name === 'AbortError') {
+        // El usuario canceló la hoja de compartir de iOS voluntariamente
+        return;
+      }
+      console.warn('Web Share no completado, abriendo visor nativo de iOS:', shareErr);
+    }
+  }
+
+  // 4. Si es iOS y no se pudo compartir (o navegador sin Share API):
+  // Abrir directamente el Blob URL activa el visor nativo de Safari en iOS con botón de guardar y compartir.
+  if (isIOS) {
+    const blobUrl = URL.createObjectURL(pdfBlob);
+    const opened = window.open(blobUrl, '_blank');
+    if (!opened) {
+      window.location.href = blobUrl;
+    }
+    setTimeout(() => URL.revokeObjectURL(blobUrl), 120000);
+    return;
+  }
+
+  // 5. EN MAC (Safari / Chrome) Y COMPUTADORES DE ESCRITORIO:
+  // Crear enlace en el DOM y disparar descarga
+  try {
+    const blobUrl = URL.createObjectURL(pdfBlob);
+    const link = document.createElement('a');
+    link.style.display = 'none';
+    link.href = blobUrl;
+    link.download = defaultName;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    document.body.appendChild(link);
+    link.click();
+
+    setTimeout(() => {
+      if (document.body.contains(link)) {
+        document.body.removeChild(link);
+      }
+      URL.revokeObjectURL(blobUrl);
+    }, 60000);
+    return;
+  } catch (err) {
+    console.warn('Error en descarga por enlace blob, recurriendo a doc.save():', err);
+  }
+
+  // 6. Fallback estándar de jsPDF
   doc.save(defaultName);
 }
