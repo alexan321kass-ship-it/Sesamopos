@@ -597,15 +597,61 @@ export class DatabaseService implements OnModuleInit {
       }
       case 'categories':
         return (await this.prisma.category.create({ data: { ...item, id } })) as unknown as T;
-      case 'products':
-        return (await this.prisma.product.create({
-          data: {
-            ...item,
-            id,
-            price: Number(item.price) || 0,
-            cost: item.cost ? Number(item.cost) : null,
-          },
-        })) as unknown as T;
+      case 'products': {
+        const cleanProductData: any = {
+          id,
+          sku: item.sku ? String(item.sku) : null,
+          name: String(item.name || '').trim(),
+          description: item.description ? String(item.description).trim() : null,
+          price: Number(item.price) || 0,
+          cost: item.cost !== undefined && item.cost !== null ? Number(item.cost) : null,
+          imageUrl: item.imageUrl ? String(item.imageUrl) : null,
+          tags: Array.isArray(item.tags) ? item.tags : [],
+          calories: item.calories ? String(item.calories) : null,
+          isAvailable: item.isAvailable !== false,
+          isActive: item.isActive !== false,
+        };
+
+        if (item.categoryId) {
+          try {
+            const cat = await this.prisma.category.findUnique({ where: { id: String(item.categoryId) } });
+            if (cat) {
+              cleanProductData.category = { connect: { id: cat.id } };
+            }
+          } catch (e) {}
+        }
+
+        const createdProduct = await this.prisma.product.create({
+          data: cleanProductData,
+        });
+
+        // Crear automáticamente la receta en estado PENDIENTE en Neon DB
+        try {
+          await this.prisma.recipe.upsert({
+            where: { productId: createdProduct.id },
+            update: {
+              productName: createdProduct.name,
+            },
+            create: {
+              productId: createdProduct.id,
+              productName: createdProduct.name,
+              costTotal: Number(createdProduct.cost) || 0,
+              portionCount: 1,
+              preparationMinutes: 15,
+              difficulty: 'PENDIENTE',
+              station: 'COCINA',
+              steps: [],
+              ingredients: [],
+              wastePercentage: 0,
+              lastUpdated: Date.now()
+            }
+          });
+        } catch (e) {
+          console.warn('Auto pending recipe error:', e);
+        }
+
+        return createdProduct as unknown as T;
+      }
       case 'tables': {
         const num = Number(item.number);
         const capacity = Number(item.capacity) || 4;
@@ -1127,22 +1173,34 @@ export class DatabaseService implements OnModuleInit {
         const current = await this.prisma.product.findUnique({ where: { id: strId } });
         if (!current) return null;
         const updated = updater(current as unknown as T) as any;
+        const updateData: any = {
+          sku: updated.sku !== undefined ? (updated.sku ? String(updated.sku) : null) : undefined,
+          name: updated.name !== undefined ? String(updated.name).trim() : undefined,
+          description: updated.description !== undefined ? (updated.description ? String(updated.description).trim() : null) : undefined,
+          price: updated.price !== undefined ? Number(updated.price) : undefined,
+          cost: updated.cost !== undefined ? (updated.cost !== null ? Number(updated.cost) : null) : undefined,
+          imageUrl: updated.imageUrl !== undefined ? (updated.imageUrl ? String(updated.imageUrl) : null) : undefined,
+          tags: updated.tags !== undefined ? (Array.isArray(updated.tags) ? updated.tags : []) : undefined,
+          rating: updated.rating !== undefined ? Number(updated.rating) : undefined,
+          calories: updated.calories !== undefined ? String(updated.calories) : undefined,
+          isAvailable: updated.isAvailable !== undefined ? Boolean(updated.isAvailable) : undefined,
+          isActive: updated.isActive !== undefined ? Boolean(updated.isActive) : undefined,
+        };
+        if (updated.categoryId !== undefined) {
+          if (updated.categoryId) {
+            try {
+              const cat = await this.prisma.category.findUnique({ where: { id: String(updated.categoryId) } });
+              if (cat) {
+                updateData.category = { connect: { id: cat.id } };
+              }
+            } catch (e) {}
+          } else {
+            updateData.category = { disconnect: true };
+          }
+        }
         return (await this.prisma.product.update({
           where: { id: strId },
-          data: {
-            sku: updated.sku !== undefined ? updated.sku : undefined,
-            name: updated.name !== undefined ? updated.name : undefined,
-            description: updated.description !== undefined ? updated.description : undefined,
-            price: updated.price !== undefined ? Number(updated.price) : undefined,
-            cost: updated.cost !== undefined ? Number(updated.cost) : undefined,
-            imageUrl: updated.imageUrl !== undefined ? updated.imageUrl : undefined,
-            tags: updated.tags !== undefined ? updated.tags : undefined,
-            rating: updated.rating !== undefined ? Number(updated.rating) : undefined,
-            calories: updated.calories !== undefined ? String(updated.calories) : undefined,
-            isAvailable: updated.isAvailable !== undefined ? Boolean(updated.isAvailable) : undefined,
-            isActive: updated.isActive !== undefined ? Boolean(updated.isActive) : undefined,
-            categoryId: updated.categoryId !== undefined ? (updated.categoryId ? String(updated.categoryId) : null) : undefined,
-          },
+          data: updateData,
         })) as unknown as T;
       }
       default: {

@@ -223,7 +223,11 @@ export default function MainLayout() {
           mockApi.recipes.getAll()
         ]);
         if (isMounted) {
-          const configuredProductIds = new Set((recs || []).map(r => String(r.productId)));
+          const configuredProductIds = new Set(
+            (recs || [])
+              .filter(r => r.ingredients && Array.isArray(r.ingredients) && r.ingredients.length > 0 && (r as any).difficulty !== 'PENDIENTE')
+              .map(r => String(r.productId))
+          );
           const pending = (prods || []).filter(p => p && p.isActive !== false && !configuredProductIds.has(String(p.id)));
           setPendingRecipesCount(pending.length);
         }

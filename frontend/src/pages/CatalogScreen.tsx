@@ -309,6 +309,25 @@ export default function CatalogScreen() {
         const created = await mockApi.products.create(payload);
         if (created && created.id) {
           createdId = String(created.id);
+          // Registrar la receta en estado PENDIENTE en el Gestor de Recetas y Neon
+          try {
+            await mockApi.recipes.save({
+              productId: createdId,
+              productName: payload.name,
+              category: 'Platos Fuertes',
+              recipeType: 'PLATO_MENU',
+              ingredients: [],
+              portions: 1,
+              difficulty: 'PENDIENTE' as any,
+              salePriceManual: payload.price,
+              wasteMarginPercentage: 0,
+              packagingCost: 0,
+              preparationTimeMinutes: 15,
+              updatedAt: Date.now()
+            });
+          } catch (rErr) {
+            console.warn('Receta pendiente registrada por backend:', rErr);
+          }
         }
       }
       setIsProductDialogOpen(false);
@@ -1276,7 +1295,7 @@ export default function CatalogScreen() {
                         <Box sx={{ display: 'flex', gap: 0.6, flexWrap: 'wrap', mb: 1.5 }}>
                           {/* Recipe Status Chip */}
                           {(() => {
-                            const hasRecipe = recipes.some(r => String(r.productId) === String(product.id));
+                            const hasRecipe = recipes.some(r => String(r.productId) === String(product.id) && Array.isArray(r.ingredients) && r.ingredients.length > 0 && (r as any).difficulty !== 'PENDIENTE');
                             return hasRecipe ? (
                               <Tooltip title="Ficha técnica de receta configurada. Clic para ver en Recetas">
                                 <Chip
@@ -1288,10 +1307,10 @@ export default function CatalogScreen() {
                                 />
                               </Tooltip>
                             ) : (
-                              <Tooltip title="Platillo nuevo sin escandallo culinario. Clic para configurarlo">
+                              <Tooltip title="Platillo con receta pendiente. Clic para configurar escandallo">
                                 <Chip
                                   size="small"
-                                  label="⚠️ Falta Receta"
+                                  label="⚠️ Receta Pendiente"
                                   onClick={() => navigate(`/recipes?configureProduct=${product.id}`)}
                                   clickable
                                   sx={{ fontSize: '0.65rem', height: 22, fontWeight: 800, bgcolor: '#fef3c7', color: '#b45309', border: '1px solid #fde68a' }}
@@ -1450,7 +1469,7 @@ export default function CatalogScreen() {
                         </TableCell>
                         <TableCell align="center">
                           {(() => {
-                            const hasRecipe = recipes.some(r => String(r.productId) === String(product.id));
+                            const hasRecipe = recipes.some(r => String(r.productId) === String(product.id) && Array.isArray(r.ingredients) && r.ingredients.length > 0 && (r as any).difficulty !== 'PENDIENTE');
                             return hasRecipe ? (
                               <Tooltip title="Ficha técnica de receta configurada. Clic para ver en Recetas">
                                 <Chip
@@ -1462,10 +1481,10 @@ export default function CatalogScreen() {
                                 />
                               </Tooltip>
                             ) : (
-                              <Tooltip title="Platillo nuevo sin escandallo culinario. Clic para ir a Recetas">
+                              <Tooltip title="Platillo con receta pendiente. Clic para ir a Recetas">
                                 <Chip
                                   size="small"
-                                  label="⚠️ Falta Receta"
+                                  label="⚠️ Receta Pendiente"
                                   onClick={() => navigate(`/recipes?configureProduct=${product.id}`)}
                                   clickable
                                   sx={{ height: 22, fontSize: '0.68rem', fontWeight: 800, bgcolor: '#fef3c7', color: '#b45309', border: '1px solid #fde68a' }}

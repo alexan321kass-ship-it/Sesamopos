@@ -1057,23 +1057,40 @@ export const mockApi = {
       }
       let created: Product | null = null;
       try {
+        const cleanPayload = {
+          sku: productData.sku,
+          name: productData.name,
+          description: productData.description,
+          price: productData.price,
+          cost: productData.cost,
+          imageUrl: productData.imageUrl,
+          tags: productData.tags,
+          calories: productData.calories,
+          isAvailable: productData.isAvailable,
+          isActive: productData.isActive,
+          categoryId: productData.categoryId,
+        };
         const response = await fetchWithTimeout(`${getApiUrl()}/products`, {
           method: 'POST',
           headers: { 
             'Content-Type': 'application/json',
             ...(storedRole ? { 'x-user-role': storedRole } : {})
           },
-          body: JSON.stringify(productData),
+          body: JSON.stringify(cleanPayload),
         });
-        if (response.ok) created = await response.json();
-      } catch (e) {}
+        if (response.ok) {
+          created = await response.json();
+        } else {
+          const errText = await response.text();
+          console.error('Error servidor /products:', response.status, errText);
+          throw new Error(`Error en el servidor al guardar platillo (${response.status}): ${errText || 'Error desconocido'}`);
+        }
+      } catch (e: any) {
+        console.error('Fallo al guardar producto:', e);
+        throw e;
+      }
 
-      const newProd: Product = created || {
-        ...productData,
-        id: Date.now().toString(),
-        isAvailable: productData.isAvailable ?? true,
-        isActive: productData.isActive ?? true
-      };
+      const newProd: Product = created!;
       const products = getStoredProducts();
       const updated = [newProd, ...products.filter(p => p.id !== newProd.id)];
       saveStoredProducts(updated);
