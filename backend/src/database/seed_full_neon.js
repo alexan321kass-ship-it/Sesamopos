@@ -488,19 +488,19 @@ async function main() {
 
   // 4. Mesas
   const tables = [
-    { id: '1', number: 1, capacity: 2, location: 'Salón', status: 'DISPONIBLE', currentWaiterId: '2', currentWaiterName: 'Carlos Ruiz' },
-    { id: '2', number: 2, capacity: 4, location: 'Salón', status: 'OCUPADA', currentWaiterId: '2', currentWaiterName: 'Carlos Ruiz', currentOrderId: '1024', timeOccupied: Date.now() - 2400000 },
-    { id: '3', number: 3, capacity: 4, location: 'Salón', status: 'PEDIDO_LISTO', currentWaiterId: '2', currentWaiterName: 'Carlos Ruiz', currentOrderId: '1025', timeOccupied: Date.now() - 1800000 },
-    { id: '4', number: 4, capacity: 6, location: 'Salón', status: 'RESERVADA', currentWaiterId: '2', currentWaiterName: 'Carlos Ruiz' },
-    { id: '5', number: 5, capacity: 2, location: 'Salón', status: 'OCUPADA', currentWaiterId: '7', currentWaiterName: 'Andrés Ramírez', currentOrderId: '1026', timeOccupied: Date.now() - 900000 },
-    { id: '6', number: 6, capacity: 8, location: 'Salón', status: 'DISPONIBLE', currentWaiterId: '7', currentWaiterName: 'Andrés Ramírez' },
-    { id: '7', number: 7, capacity: 4, location: 'Salón', status: 'DISPONIBLE', currentWaiterId: '7', currentWaiterName: 'Andrés Ramírez' },
-    { id: '8', number: 8, capacity: 4, location: 'Salón', status: 'OCUPADA', currentWaiterId: '7', currentWaiterName: 'Andrés Ramírez', currentOrderId: '1028', timeOccupied: Date.now() - 1200000 },
-    { id: '9', number: 9, capacity: 2, location: 'Salón', status: 'DISPONIBLE', currentWaiterId: '8', currentWaiterName: 'Sofía López' },
-    { id: '10', number: 10, capacity: 6, location: 'Salón', status: 'RESERVADA', currentWaiterId: '8', currentWaiterName: 'Sofía López' },
-    { id: '11', number: 11, capacity: 8, location: 'Salón', status: 'DISPONIBLE', currentWaiterId: '8', currentWaiterName: 'Sofía López' },
-    { id: '12', number: 12, capacity: 10, location: 'Salón', status: 'OCUPADA', currentWaiterId: '8', currentWaiterName: 'Sofía López', currentOrderId: '1029', timeOccupied: Date.now() - 3000000 },
-    { id: '13', number: 13, capacity: 4, location: 'Salón', status: 'DISPONIBLE', currentWaiterId: '8', currentWaiterName: 'Sofía López' },
+    { id: '1', number: 1, capacity: 2, location: 'Salón Principal', status: 'DISPONIBLE', currentWaiterId: '2', currentWaiterName: 'Carlos Ruiz' },
+    { id: '2', number: 2, capacity: 4, location: 'Salón Principal', status: 'OCUPADA', currentWaiterId: '2', currentWaiterName: 'Carlos Ruiz', currentOrderId: '1024', timeOccupied: Date.now() - 2400000 },
+    { id: '3', number: 3, capacity: 4, location: 'Salón Principal', status: 'PEDIDO_LISTO', currentWaiterId: '2', currentWaiterName: 'Carlos Ruiz', currentOrderId: '1025', timeOccupied: Date.now() - 1800000 },
+    { id: '4', number: 4, capacity: 6, location: 'Salón Principal', status: 'RESERVADA', currentWaiterId: '2', currentWaiterName: 'Carlos Ruiz' },
+    { id: '5', number: 5, capacity: 2, location: 'Salón Principal', status: 'OCUPADA', currentWaiterId: '7', currentWaiterName: 'Andrés Ramírez', currentOrderId: '1026', timeOccupied: Date.now() - 900000 },
+    { id: '6', number: 6, capacity: 8, location: 'Salón Principal', status: 'DISPONIBLE', currentWaiterId: '7', currentWaiterName: 'Andrés Ramírez' },
+    { id: '7', number: 7, capacity: 4, location: 'Salón Principal', status: 'DISPONIBLE', currentWaiterId: '7', currentWaiterName: 'Andrés Ramírez' },
+    { id: '8', number: 8, capacity: 4, location: 'Salón Principal', status: 'OCUPADA', currentWaiterId: '7', currentWaiterName: 'Andrés Ramírez', currentOrderId: '1028', timeOccupied: Date.now() - 1200000 },
+    { id: '9', number: 9, capacity: 2, location: 'Salón Principal', status: 'DISPONIBLE', currentWaiterId: '8', currentWaiterName: 'Sofía López' },
+    { id: '10', number: 10, capacity: 6, location: 'Salón Principal', status: 'RESERVADA', currentWaiterId: '8', currentWaiterName: 'Sofía López' },
+    { id: '11', number: 11, capacity: 8, location: 'Salón Principal', status: 'DISPONIBLE', currentWaiterId: '8', currentWaiterName: 'Sofía López' },
+    { id: '12', number: 12, capacity: 10, location: 'Salón Principal', status: 'OCUPADA', currentWaiterId: '8', currentWaiterName: 'Sofía López', currentOrderId: '1029', timeOccupied: Date.now() - 3000000 },
+    { id: '13', number: 13, capacity: 4, location: 'Salón Principal', status: 'DISPONIBLE', currentWaiterId: '8', currentWaiterName: 'Sofía López' },
   ];
 
   for (const t of tables) {

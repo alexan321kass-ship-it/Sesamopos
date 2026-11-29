@@ -1,4 +1,4 @@
-import { mockUsers, mockCashRegisters, mockSettings, mockProducts, mockCategories, mockTables } from '../mocks/db';
+import { mockUsers, mockCashRegisters, mockSettings, mockTables } from '../mocks/db';
 import { User, StaffMember, StaffShiftRecord, ShiftAuditLog, Category, Product, Table, Order, InventoryItem, MeasurementUnit, Supplier, PurchaseOrder, PurchaseOrderStatus, CashRegister, Customer, DeliveryOrder, StoreSettings, Reservation, Recipe } from '../types';
 import { playKitchenBellSound } from '../utils/audioAlerts';
 import { notifyRealtimeEvent } from './eventBus';
@@ -403,8 +403,8 @@ export let memoryInventoryAlertsCache: any[] = [];
 let memoryProductsCache: Product[] | null = null;
 
 const getStoredProducts = (): Product[] => {
-  if (memoryProductsCache !== null && memoryProductsCache.length > 0) return memoryProductsCache;
-  memoryProductsCache = [...mockProducts];
+  if (memoryProductsCache !== null) return memoryProductsCache;
+  memoryProductsCache = [];
   return memoryProductsCache;
 };
 
@@ -415,8 +415,8 @@ const saveStoredProducts = (products: Product[]) => {
 
 let memoryCategoriesCache: Category[] | null = null;
 const getStoredCategories = (): Category[] => {
-  if (memoryCategoriesCache !== null && memoryCategoriesCache.length > 0) return memoryCategoriesCache;
-  memoryCategoriesCache = [...mockCategories];
+  if (memoryCategoriesCache !== null) return memoryCategoriesCache;
+  memoryCategoriesCache = [];
   return memoryCategoriesCache;
 };
 
@@ -952,7 +952,7 @@ export const mockApi = {
         const response = await fetchWithTimeout(`${getApiUrl()}/categories`);
         if (response.ok) {
           const data = await response.json();
-          if (Array.isArray(data) && data.length > 0) {
+          if (Array.isArray(data)) {
             memoryCategoriesCache = data;
             return data;
           }
@@ -1038,7 +1038,7 @@ export const mockApi = {
         const response = await fetchWithTimeout(`${getApiUrl()}/products`);
         if (response.ok) {
           const data = await response.json();
-          if (Array.isArray(data) && data.length > 0) {
+          if (Array.isArray(data)) {
             memoryProductsCache = data;
             return data;
           }
