@@ -211,6 +211,39 @@ export default function MainLayout() {
     };
   }, []);
 
+  // Monitor de recetas pendientes de platillos creados en el menú
+  const [pendingRecipesCount, setPendingRecipesCount] = useState<number>(0);
+
+  useEffect(() => {
+    let isMounted = true;
+    const fetchPendingRecipes = async () => {
+      try {
+        const [prods, recs] = await Promise.all([
+          mockApi.products.getAll(),
+          mockApi.recipes.getAll()
+        ]);
+        if (isMounted) {
+          const configuredProductIds = new Set((recs || []).map(r => String(r.productId)));
+          const pending = (prods || []).filter(p => p && p.isActive !== false && !configuredProductIds.has(String(p.id)));
+          setPendingRecipesCount(pending.length);
+        }
+      } catch (err) {
+        console.warn('Error cargando recetas pendientes:', err);
+      }
+    };
+
+    fetchPendingRecipes();
+    const handleUpdate = () => fetchPendingRecipes();
+    window.addEventListener('sesamo_catalog_updated', handleUpdate);
+    window.addEventListener('sesamo_recipes_updated', handleUpdate);
+
+    return () => {
+      isMounted = false;
+      window.removeEventListener('sesamo_catalog_updated', handleUpdate);
+      window.removeEventListener('sesamo_recipes_updated', handleUpdate);
+    };
+  }, []);
+
   // Compute critical and warning items
   const criticalItems = useMemo(() => {
     return inventory.filter(i => (Number(i.currentStock) || 0) <= (Number(i.minStock) || 0));
@@ -390,7 +423,7 @@ export default function MainLayout() {
                     {item.children.map((child) => (
                       <ListItemButton
                         key={child.text}
-                        sx={{ pl: 4 }}
+                        sx={{ pl: 4, display: 'flex', justifyContent: 'space-between' }}
                         selected={location.pathname === child.path}
                         onClick={() => {
                           navigate(child.path);
@@ -398,6 +431,20 @@ export default function MainLayout() {
                         }}
                       >
                         <ListItemText primary={child.text} />
+                        {child.path === '/recipes' && pendingRecipesCount > 0 && (
+                          <Chip
+                            label={`${pendingRecipesCount} pend.`}
+                            size="small"
+                            sx={{
+                              height: 18,
+                              fontSize: '0.62rem',
+                              fontWeight: 800,
+                              bgcolor: '#fef3c7',
+                              color: '#b45309',
+                              border: '1px solid #fcd34d'
+                            }}
+                          />
+                        )}
                       </ListItemButton>
                     ))}
                   </List>
@@ -414,6 +461,20 @@ export default function MainLayout() {
                 >
                   <ListItemIcon>{item.icon}</ListItemIcon>
                   <ListItemText primary={item.text} />
+                  {item.path === '/recipes' && pendingRecipesCount > 0 && (
+                    <Chip
+                      label={`${pendingRecipesCount} pend.`}
+                      size="small"
+                      sx={{
+                        height: 18,
+                        fontSize: '0.62rem',
+                        fontWeight: 800,
+                        bgcolor: '#fef3c7',
+                        color: '#b45309',
+                        border: '1px solid #fcd34d'
+                      }}
+                    />
+                  )}
                 </ListItemButton>
               </ListItem>
             )}
@@ -523,6 +584,28 @@ export default function MainLayout() {
                 size="small"
                 sx={{ display: { xs: 'none', md: 'inline-flex' }, bgcolor: 'rgba(30, 41, 11, 0.12)', color: '#1e290b', fontWeight: 800, border: '1px solid #1e290b' }}
               />
+            )}
+
+            {pendingRecipesCount > 0 && (
+              <Tooltip title={`Tienes ${pendingRecipesCount} platillo(s) en menú con receta pendiente de configurar. Haz clic para ir al Gestor de Recetas.`}>
+                <Chip
+                  icon={<MenuBookIcon sx={{ fontSize: '15px !important', color: '#b45309 !important' }} />}
+                  label={`${pendingRecipesCount} Receta(s) Pend.`}
+                  size="small"
+                  onClick={() => navigate('/recipes')}
+                  clickable
+                  sx={{
+                    display: { xs: 'none', sm: 'inline-flex' },
+                    bgcolor: '#fffbeb',
+                    color: '#b45309',
+                    fontWeight: 800,
+                    fontSize: '0.72rem',
+                    border: '1px solid #fde68a',
+                    cursor: 'pointer',
+                    '&:hover': { bgcolor: '#fef3c7' }
+                  }}
+                />
+              </Tooltip>
             )}
           </Box>
 

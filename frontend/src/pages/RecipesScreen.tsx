@@ -287,6 +287,9 @@ export default function RecipesScreen() {
       setRecipes(recList || []);
       setProducts(prodList || []);
       setInventory(invList || []);
+      if (isInitial && (recList || []).length === 0 && (prodList || []).length > 0) {
+        setMainTab(1);
+      }
     } catch (err) {
       console.error('Error cargando recetas:', err);
     } finally {
@@ -576,6 +579,8 @@ export default function RecipesScreen() {
         targetProductId = String(existing.id);
       } else {
         try {
+          const cats = await mockApi.categories.getAll();
+          const validCatId = cats && cats.length > 0 ? cats[0].id : '';
           const newProduct = await mockApi.products.create({
             sku: `PLT-${Date.now().toString().slice(-4)}`,
             name: targetProductName,
@@ -584,7 +589,7 @@ export default function RecipesScreen() {
             description: `Receta gastronómica con ${editingRecipe.ingredients?.length || 0} insumos`,
             isAvailable: true,
             isActive: true,
-            categoryId: '1'
+            categoryId: validCatId
           });
           targetProductId = String(newProduct.id);
           products.unshift(newProduct);
@@ -718,6 +723,9 @@ export default function RecipesScreen() {
         }
       ];
 
+      const cats = await mockApi.categories.getAll();
+      const validCatId = cats && cats.length > 0 ? cats[0].id : '';
+
       for (const sample of samples) {
         // Create product first
         const p = await mockApi.products.create({
@@ -725,7 +733,7 @@ export default function RecipesScreen() {
           name: sample.productName!,
           price: sample.salePriceManual || 20000,
           cost: Math.round((sample.salePriceManual || 20000) * 0.3),
-          categoryId: '1',
+          categoryId: validCatId,
           description: `Ficha técnica culinaria estándar`,
           isAvailable: true,
           isActive: true
@@ -1218,47 +1226,55 @@ export default function RecipesScreen() {
         </Grid>
       </Grid>
 
-      {/* ALERTA DE PLATILLOS PENDIENTES DE CONFIGURAR */}
+      {/* AVISO DESTACADO DE PLATILLOS PENDIENTES DE RECETA */}
       {pendingProducts.length > 0 && (
         <Paper
           elevation={0}
           sx={{
             mb: 3,
-            p: 2,
-            px: 2.5,
-            borderRadius: 3,
+            p: 2.2,
+            px: 2.8,
+            borderRadius: 3.5,
             bgcolor: '#fffbeb',
-            border: '1px solid #fde68a',
+            border: '2px solid #fcd34d',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
             flexWrap: 'wrap',
             gap: 2,
-            boxShadow: '0 2px 8px rgba(217, 119, 6, 0.08)'
+            boxShadow: '0 4px 14px rgba(217, 119, 6, 0.12)'
           }}
         >
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.8 }}>
             <Box
               sx={{
-                width: 40,
-                height: 40,
-                borderRadius: '50%',
+                width: 44,
+                height: 44,
+                borderRadius: '14px',
                 bgcolor: '#fef3c7',
                 color: '#d97706',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                flexShrink: 0
+                flexShrink: 0,
+                border: '1px solid #fde68a'
               }}
             >
-              <WarningIcon sx={{ fontSize: 22 }} />
+              <WarningIcon sx={{ fontSize: 26 }} />
             </Box>
             <Box>
-              <Typography variant="subtitle2" sx={{ fontWeight: 900, color: '#92400e' }}>
-                ¡Tienes {pendingProducts.length} {pendingProducts.length === 1 ? 'platillo nuevo' : 'platillos nuevos'} del catálogo sin receta ni escandallo!
-              </Typography>
-              <Typography variant="caption" sx={{ color: '#b45309', fontWeight: 600 }}>
-                Configura sus materias primas para calcular su costo real, margen de ganancia y descontar stock automáticamente.
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
+                <Typography variant="subtitle1" sx={{ fontWeight: 900, color: '#92400e', lineHeight: 1.2 }}>
+                  🔔 AVISO DEL GESTOR DE RECETAS: {pendingProducts.length} {pendingProducts.length === 1 ? 'platillo tiene' : 'platillos tienen'} receta PENDIENTE
+                </Typography>
+                <Chip
+                  label="En venta en POS / Carta"
+                  size="small"
+                  sx={{ bgcolor: '#dcfce7', color: '#15803d', fontWeight: 800, fontSize: '0.68rem', height: 20 }}
+                />
+              </Box>
+              <Typography variant="body2" sx={{ color: '#b45309', fontWeight: 600, mt: 0.3, fontSize: '0.84rem' }}>
+                Estos platillos ya están activos en el menú para venderse. Configura sus insumos cuando gustes para activar el costeo y control automático de inventario.
               </Typography>
             </Box>
           </Box>
@@ -1266,7 +1282,7 @@ export default function RecipesScreen() {
             {pendingProducts.slice(0, 3).map(p => (
               <Chip
                 key={p.id}
-                label={`+ ${p.name}`}
+                label={`+ Configurar: ${p.name}`}
                 onClick={() => handleConfigurePendingProduct(p)}
                 clickable
                 size="small"
@@ -1275,7 +1291,8 @@ export default function RecipesScreen() {
                   fontWeight: 800,
                   color: '#92400e',
                   border: '1px solid #fcd34d',
-                  '&:hover': { bgcolor: '#fef3c7' }
+                  py: 1.8,
+                  '&:hover': { bgcolor: '#fef3c7', borderColor: '#d97706' }
                 }}
               />
             ))}
@@ -1288,12 +1305,13 @@ export default function RecipesScreen() {
                 color: '#ffffff',
                 fontWeight: 900,
                 textTransform: 'none',
-                borderRadius: 2,
-                px: 2,
+                borderRadius: '10px',
+                px: 2.2,
+                py: 0.8,
                 '&:hover': { bgcolor: '#b45309' }
               }}
             >
-              Ver Todos ({pendingProducts.length})
+              Ver Platillos Pendientes ({pendingProducts.length})
             </Button>
           </Box>
         </Paper>
@@ -1528,6 +1546,27 @@ export default function RecipesScreen() {
 
               {/* Call to Actions */}
               <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} sx={{ justifyContent: 'center', alignItems: 'center' }}>
+                {pendingProducts.length > 0 && (
+                  <Button
+                    variant="contained"
+                    size="large"
+                    startIcon={<WarningIcon />}
+                    onClick={() => setMainTab(1)}
+                    sx={{
+                      borderRadius: '14px',
+                      fontWeight: 900,
+                      textTransform: 'none',
+                      bgcolor: '#d97706',
+                      px: 3.5,
+                      py: 1.3,
+                      boxShadow: '0 6px 20px rgba(217, 119, 6, 0.35)',
+                      '&:hover': { bgcolor: '#b45309' }
+                    }}
+                  >
+                    ⚠️ Ver {pendingProducts.length} Platillos Pendientes de Receta
+                  </Button>
+                )}
+
                 <Button
                   variant="contained"
                   size="large"

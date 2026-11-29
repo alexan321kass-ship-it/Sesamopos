@@ -202,16 +202,33 @@ export default function CatalogScreen() {
   };
 
   // Apertura y Preparación de Diálogo de Producto
-  const handleOpenProductDialog = (product?: Product) => {
+  const handleOpenProductDialog = async (product?: Product) => {
     if (!canManageCatalog) return;
     setProductDialogTab(0);
+    
+    // Si no hay categorías creadas aún, creamos una por defecto para no bloquear la creación de platillos
+    let currentCatId = categories[0]?.id || '';
+    if (!currentCatId && categories.length === 0) {
+      try {
+        const autoCat = await mockApi.categories.create({
+          name: 'Platos Principales',
+          description: 'Categoría principal del menú',
+          isActive: true
+        });
+        currentCatId = autoCat.id;
+        await loadData();
+      } catch (err) {
+        console.warn('Error auto-creando categoría inicial:', err);
+      }
+    }
+
     if (product) {
       setEditingProduct(product);
       setProductForm({
         sku: product.sku || '',
         name: product.name || '',
         description: product.description || '',
-        categoryId: product.categoryId || (categories[0]?.id || ''),
+        categoryId: product.categoryId || currentCatId,
         price: product.price || 0,
         cost: product.cost || 0,
         imageUrl: product.imageUrl || '',
@@ -227,7 +244,7 @@ export default function CatalogScreen() {
         sku: `SES-${Math.floor(100 + Math.random() * 900)}`,
         name: '',
         description: '',
-        categoryId: categories[0]?.id || '',
+        categoryId: currentCatId,
         price: 25000,
         cost: 8500,
         imageUrl: '',
@@ -243,16 +260,36 @@ export default function CatalogScreen() {
 
   const handleSaveProduct = async () => {
     if (!canManageCatalog) return;
-    if (!productForm.name.trim() || !productForm.categoryId) {
-      alert('Por favor diligencia el nombre y la categoría del producto.');
+    if (!productForm.name.trim()) {
+      alert('Por favor diligencia el nombre del platillo.');
       return;
+    }
+
+    // Asegurar categoría válida
+    let finalCategoryId = productForm.categoryId;
+    if (!finalCategoryId) {
+      if (categories.length > 0) {
+        finalCategoryId = categories[0].id;
+      } else {
+        try {
+          const autoCat = await mockApi.categories.create({
+            name: 'Platos Principales',
+            description: 'Categoría principal del menú',
+            isActive: true
+          });
+          finalCategoryId = autoCat.id;
+          await loadData();
+        } catch (e) {
+          console.error(e);
+        }
+      }
     }
 
     const payload = {
       sku: productForm.sku.trim() || `SES-${Date.now().toString().slice(-4)}`,
       name: productForm.name.trim(),
       description: productForm.description.trim(),
-      categoryId: productForm.categoryId,
+      categoryId: finalCategoryId,
       price: Math.max(0, Number(productForm.price) || 0),
       cost: Math.max(0, Number(productForm.cost) || 0),
       imageUrl: productForm.imageUrl.trim(),
@@ -1636,21 +1673,34 @@ export default function CatalogScreen() {
               </Grid>
 
               <Grid size={{ xs: 12, sm: 8 }}>
-                <TextField
-                  select
-                  fullWidth
-                  required
-                  size="small"
-                  label="Categoría / Sección del Menú"
-                  value={productForm.categoryId}
-                  onChange={e => setProductForm({ ...productForm, categoryId: e.target.value })}
-                >
-                  {categories.map(cat => (
-                    <MenuItem key={cat.id} value={cat.id}>
-                      {cat.name}
-                    </MenuItem>
-                  ))}
-                </TextField>
+                <Box sx={{ display: 'flex', gap: 1, alignItems: 'flex-start' }}>
+                  <TextField
+                    select
+                    fullWidth
+                    size="small"
+                    label="Categoría / Sección del Menú"
+                    value={productForm.categoryId || (categories[0]?.id || '')}
+                    onChange={e => setProductForm({ ...productForm, categoryId: e.target.value })}
+                    helperText={categories.length === 0 ? 'Se asignará a "Platos Principales" automáticamente' : ''}
+                  >
+                    {categories.map(cat => (
+                      <MenuItem key={cat.id} value={cat.id}>
+                        {cat.name}
+                      </MenuItem>
+                    ))}
+                  </TextField>
+                  <Button
+                    size="small"
+                    variant="outlined"
+                    onClick={() => {
+                      setCategoryForm({ name: '', description: '' });
+                      setIsCategoryDialogOpen(true);
+                    }}
+                    sx={{ minWidth: 44, px: 1.5, py: 0.9, textTransform: 'none', fontWeight: 800, whiteSpace: 'nowrap', borderRadius: '10px' }}
+                  >
+                    + Nueva
+                  </Button>
+                </Box>
               </Grid>
 
               <Grid size={{ xs: 12 }}>
@@ -2196,11 +2246,11 @@ export default function CatalogScreen() {
           </Button>
         </DialogActions>
       </Dialog>
-      {/* 6. Diálogo Alerta: Platillo Creado -> Enviado a Recetas */}
+      {/* 6. Diálogo Alerta: Platillo Creado -> Receta en Estado Pendiente */}
       <Dialog
         open={Boolean(pendingConfigProduct)}
         onClose={() => setPendingConfigProduct(null)}
-        slotProps={{ paper: { sx: { borderRadius: '24px', p: 1.5, maxWidth: 480 } } }}
+        slotProps={{ paper: { sx: { borderRadius: '24px', p: 1.5, maxWidth: 500 } } }}
       >
         <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1.5, fontWeight: 900, pb: 1 }}>
           <Box
@@ -2220,32 +2270,42 @@ export default function CatalogScreen() {
           </Box>
           <Box>
             <Typography variant="h6" sx={{ fontWeight: 900, color: '#1e290b', lineHeight: 1.2 }}>
-              ¡Platillo agregado a tu Menú!
+              ¡Platillo agregado al Menú con éxito!
             </Typography>
-            <Typography variant="caption" sx={{ color: '#65a30d', fontWeight: 800 }}>
-              Enviado al módulo de Recetas & Escandallos
+            <Typography variant="caption" sx={{ color: '#16a34a', fontWeight: 800 }}>
+              Disponible de inmediato en Carta Digital y POS
             </Typography>
           </Box>
         </DialogTitle>
         <DialogContent sx={{ p: 2.5 }}>
           <Typography variant="body2" sx={{ color: '#334155', mb: 2, lineHeight: 1.6 }}>
-            El platillo <strong>"{pendingConfigProduct?.name}"</strong> ya está disponible en la carta.
-            <br />
-            Para que este producto <strong>descuente automáticamente las materias primas del inventario al venderse en el POS</strong> y puedas controlar su Food Cost % real, es necesario configurar su escandallo culinario.
+            El platillo <strong>"{pendingConfigProduct?.name}"</strong> ya quedó guardado y activo para su venta.
           </Typography>
-          <Alert severity="warning" sx={{ borderRadius: '12px', fontSize: '0.8rem', fontWeight: 700 }}>
-            Estado actual en cocina: <strong>⚠️ Pendiente de configurar receta</strong>
+          <Alert severity="warning" sx={{ borderRadius: '14px', fontSize: '0.85rem', fontWeight: 700 }}>
+            Estado de Receta: <strong>⚠️ PENDIENTE EN EL GESTOR DE RECETAS</strong>
+            <Typography variant="caption" sx={{ display: 'block', mt: 0.6, fontWeight: 500, color: '#92400e' }}>
+              El Gestor de Recetas te notificará con un aviso para que configures los insumos y gramos cuando gustes, activando el costeo y el descuento automático de inventario.
+            </Typography>
           </Alert>
         </DialogContent>
         <DialogActions sx={{ p: 2.5, pt: 0, display: 'flex', justifyContent: 'space-between', gap: 1 }}>
           <Button
+            variant="contained"
             onClick={() => setPendingConfigProduct(null)}
-            sx={{ fontWeight: 700, color: '#64748b', textTransform: 'none' }}
+            sx={{
+              borderRadius: '12px',
+              fontWeight: 800,
+              bgcolor: '#1e290b',
+              color: '#ffffff',
+              textTransform: 'none',
+              px: 2.5,
+              '&:hover': { bgcolor: '#2d3e11' }
+            }}
           >
-            Configurar Después
+            Entendido, Seguir en Menú
           </Button>
           <Button
-            variant="contained"
+            variant="outlined"
             onClick={() => {
               const pid = pendingConfigProduct?.id;
               setPendingConfigProduct(null);
@@ -2253,16 +2313,14 @@ export default function CatalogScreen() {
             }}
             sx={{
               borderRadius: '12px',
-              fontWeight: 900,
-              bgcolor: '#65a30d',
-              px: 2.5,
-              py: 0.9,
+              fontWeight: 800,
+              borderColor: '#d97706',
+              color: '#b45309',
               textTransform: 'none',
-              boxShadow: '0 4px 14px rgba(101, 163, 13, 0.35)',
-              '&:hover': { bgcolor: '#4d7c0f' }
+              '&:hover': { bgcolor: '#fef3c7', borderColor: '#b45309' }
             }}
           >
-            Configurar Receta Ahora
+            Ir a Recetas Ahora
           </Button>
         </DialogActions>
       </Dialog>
