@@ -26,8 +26,8 @@ export class CashController {
   }
 
   @Post('close')
-  async closeRegister(@Body() body: { countedCash: number; notes?: string; closedBy?: string }) {
-    return await this.cashService.closeRegister(body.countedCash, body.notes, body.closedBy);
+  async closeRegister(@Body() body: { countedCash: number; notes?: string; closedBy?: string; snapshot?: any }) {
+    return await this.cashService.closeRegister(body.countedCash, body.notes, body.closedBy, body.snapshot);
   }
 
   @Get('history')

@@ -2070,7 +2070,7 @@ export const mockApi = {
         await fetchWithTimeout(`${getApiUrl()}/cash/close`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ countedCash, notes })
+          body: JSON.stringify({ countedCash, notes, snapshot: reportSnapshot })
         });
       } catch (e) {}
 

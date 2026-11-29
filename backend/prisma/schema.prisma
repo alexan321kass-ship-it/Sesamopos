@@ -152,6 +152,7 @@ model CashHistory {
   countedCash   Float
   notes         String?
   movements     Json?
+  snapshot      Json?
 }
 
 model Delivery {

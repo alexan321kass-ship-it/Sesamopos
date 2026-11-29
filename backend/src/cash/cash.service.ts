@@ -30,6 +30,7 @@ export interface ClosedShiftReport {
   countedCash: number;
   notes?: string;
   movements: CashMovement[];
+  snapshot?: any;
 }
 
 @Injectable()
@@ -82,7 +83,7 @@ export class CashService {
     return await this.db.getAll<CashMovement>('cashMovements');
   }
 
-  async closeRegister(finalCash: number, notes?: string, closedBy?: string): Promise<ClosedShiftReport | null> {
+  async closeRegister(finalCash: number, notes?: string, closedBy?: string, snapshot?: any): Promise<ClosedShiftReport | null> {
     const registers = await this.db.getAll<CashRegister>('cashRegisters');
     const activeIndex = registers.findIndex(r => r.isOpen);
 
@@ -104,7 +105,8 @@ export class CashService {
       initialAmount: activeReg.initialAmount,
       countedCash: Number(finalCash) || 0,
       notes: notes || '',
-      movements
+      movements,
+      snapshot: snapshot || null,
     };
 
     await this.db.addOne('cashHistory', closedReport);

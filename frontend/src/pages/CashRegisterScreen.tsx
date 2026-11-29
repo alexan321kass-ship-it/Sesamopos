@@ -53,12 +53,15 @@ import {
   AccessTime as TimeIcon,
   Person as PersonIcon,
   NotificationsActive as AlertBellIcon,
+  PictureAsPdf as PdfIcon,
+  FileDownload as DownloadIcon,
 } from '@mui/icons-material';
 import { mockApi } from '../services/mockApi';
 import { useAuthStore } from '../store/authStore';
 import { CashRegister, Order, DeliveryOrder, Table as RestaurantTable } from '../types';
 import BillingModal from '../components/BillingModal';
 import { parseDateOrTimestamp } from '../utils/timeUtils';
+import { downloadReportZPdf, ReportZPdfPayload } from '../utils/reportZPdfGenerator';
 
 export default function CashRegisterScreen() {
   const { user } = useAuthStore();
@@ -228,6 +231,8 @@ export default function CashRegisterScreen() {
         difference,
         paidOrdersCount: paidOrders.length,
         completedDeliveriesCount: completedDeliveries.length,
+        orders: paidOrders,
+        deliveries: completedDeliveries,
       };
 
       await mockApi.cash.closeRegister(countedCash, closeNotes, snapshot);
@@ -239,6 +244,127 @@ export default function CashRegisterScreen() {
     } catch (e: any) {
       setSnackbar({ open: true, message: e.message || 'Error cerrando caja', severity: 'error' });
     }
+  };
+
+  // Generar y descargar Reporte Z actual en PDF
+  const handleDownloadCurrentZPdf = () => {
+    const reportData: ReportZPdfPayload = {
+      reportNumber: `Z-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}`,
+      cajero: currentRegister?.openedBy || user?.name || 'Cajero Responsable',
+      openedAt: shiftStart,
+      closedAt: Date.now(),
+      initialAmount: initialFloat,
+      salonCashSales,
+      deliveryCashSales,
+      manualIngresos,
+      manualGastos,
+      expectedCashInBox,
+      countedCash: countedCash || expectedCashInBox,
+      difference: difference || 0,
+      cashSales,
+      cardDigitalSales,
+      totalTurnoSales,
+      totalTips,
+      paidOrdersCount: paidOrders.length,
+      completedDeliveriesCount: completedDeliveries.length,
+      notes: closeNotes,
+      orders: [
+        ...paidOrders.map(o => ({
+          orderNumber: o.orderNumber || o.id.slice(-4),
+          createdAt: o.createdAt,
+          tableName: o.tableName || (o.tableId ? `Mesa ${o.tableId}` : 'Salón'),
+          type: o.type,
+          customerName: o.customerName || 'Consumidor Final',
+          waiterName: o.waiterName || 'Mesero',
+          paymentMethod: o.paymentMethod || 'EFECTIVO',
+          itemsCount: (o.items || []).reduce((sum, it) => sum + (it.quantity || 1), 0),
+          subtotal: o.subtotal,
+          tip: o.tip,
+          total: o.total,
+          status: o.status,
+        })),
+        ...completedDeliveries.map(d => ({
+          orderNumber: d.orderNumber || `DOM-${d.id.slice(-4)}`,
+          createdAt: d.createdAt,
+          tableName: '🛵 Domicilio Express',
+          type: 'DOMICILIO',
+          customerName: d.customer?.name || 'Cliente Domicilio',
+          waiterName: d.waiterName || 'Domiciliario',
+          paymentMethod: d.paymentMethod || 'EFECTIVO',
+          itemsCount: (d.items || []).reduce((sum, it) => sum + (it.quantity || 1), 0),
+          subtotal: d.subtotal,
+          tip: 0,
+          total: d.total,
+          status: 'ENTREGADO',
+        }))
+      ].sort((a, b) => (parseDateOrTimestamp(b.createdAt) || 0) - (parseDateOrTimestamp(a.createdAt) || 0)),
+    };
+
+    downloadReportZPdf(reportData);
+    setSnackbar({ open: true, message: '📄 Reporte Z descargado exitosamente en PDF con el listado completo de pedidos.', severity: 'success' });
+  };
+
+  // Generar y descargar Reporte Z histórico en PDF
+  const handleDownloadHistoricalZPdf = (h: any) => {
+    if (!h) return;
+    const snap = h.snapshot || {};
+    const histOrders = snap.orders || [];
+    const histDeliveries = snap.deliveries || [];
+
+    const reportData: ReportZPdfPayload = {
+      reportNumber: `Z-${h.id ? String(h.id).slice(-8) : 'HIST'}`,
+      cajero: h.closedBy || h.openedBy || 'Cajero',
+      openedAt: h.openedAt,
+      closedAt: h.closedAt,
+      initialAmount: h.initialAmount || snap.initialFloat || 0,
+      salonCashSales: snap.salonCashSales || 0,
+      deliveryCashSales: snap.deliveryCashSales || 0,
+      manualIngresos: snap.manualIngresos || 0,
+      manualGastos: snap.manualGastos || 0,
+      expectedCashInBox: snap.expectedCashInBox || 0,
+      countedCash: h.countedCash || 0,
+      difference: snap.difference || 0,
+      cashSales: snap.cashSales || 0,
+      cardDigitalSales: snap.cardDigitalSales || 0,
+      totalTurnoSales: snap.totalTurnoSales || 0,
+      totalTips: snap.totalTips || 0,
+      paidOrdersCount: snap.paidOrdersCount || histOrders.length,
+      completedDeliveriesCount: snap.completedDeliveriesCount || histDeliveries.length,
+      notes: h.notes,
+      orders: [
+        ...histOrders.map((o: any) => ({
+          orderNumber: o.orderNumber || o.id?.slice(-4) || '---',
+          createdAt: o.createdAt,
+          tableName: o.tableName || (o.tableId ? `Mesa ${o.tableId}` : 'Salón'),
+          type: o.type,
+          customerName: o.customerName || 'Consumidor Final',
+          waiterName: o.waiterName || 'Mesero',
+          paymentMethod: o.paymentMethod || 'EFECTIVO',
+          itemsCount: (o.items || []).reduce((sum: number, it: any) => sum + (it.quantity || 1), 0),
+          subtotal: o.subtotal,
+          tip: o.tip,
+          total: o.total,
+          status: o.status,
+        })),
+        ...histDeliveries.map((d: any) => ({
+          orderNumber: d.orderNumber || `DOM-${d.id?.slice(-4) || '---'}`,
+          createdAt: d.createdAt,
+          tableName: '🛵 Domicilio Express',
+          type: 'DOMICILIO',
+          customerName: d.customer?.name || 'Cliente Domicilio',
+          waiterName: d.waiterName || 'Domiciliario',
+          paymentMethod: d.paymentMethod || 'EFECTIVO',
+          itemsCount: (d.items || []).reduce((sum: number, it: any) => sum + (it.quantity || 1), 0),
+          subtotal: d.subtotal,
+          tip: 0,
+          total: d.total,
+          status: 'ENTREGADO',
+        }))
+      ].sort((a, b) => (parseDateOrTimestamp(b.createdAt) || 0) - (parseDateOrTimestamp(a.createdAt) || 0)),
+    };
+
+    downloadReportZPdf(reportData);
+    setSnackbar({ open: true, message: '📄 Reporte Z histórico descargado en PDF.', severity: 'success' });
   };
 
   // Active shift calculations
@@ -571,6 +697,24 @@ export default function CashRegisterScreen() {
                 }}
               >
                 Ingreso Extra
+              </Button>
+              <Button
+                variant="outlined"
+                size="small"
+                startIcon={<PdfIcon sx={{ fontSize: 18 }} />}
+                onClick={handleDownloadCurrentZPdf}
+                sx={{
+                  fontWeight: 800,
+                  borderRadius: 2,
+                  px: 1.8,
+                  py: 0.9,
+                  bgcolor: '#ffffff',
+                  borderColor: '#0284c7',
+                  color: '#0284c7',
+                  '&:hover': { bgcolor: '#f0f9ff', borderColor: '#0369a1' },
+                }}
+              >
+                Descargar Reporte Z (PDF)
               </Button>
               <Button
                 variant="contained"
@@ -1664,15 +1808,26 @@ export default function CashRegisterScreen() {
                           />
                         </TableCell>
                         <TableCell align="center">
-                          <Tooltip title="Ver Tirilla Z de Cierre">
-                            <IconButton
-                              size="small"
-                              onClick={() => setSelectedHistoricalZ(h)}
-                              sx={{ color: '#0284c7' }}
-                            >
-                              <VisibilityIcon fontSize="small" />
-                            </IconButton>
-                          </Tooltip>
+                          <Box sx={{ display: 'flex', justifyContent: 'center', gap: 0.5 }}>
+                            <Tooltip title="Ver Tirilla Z de Cierre">
+                              <IconButton
+                                size="small"
+                                onClick={() => setSelectedHistoricalZ(h)}
+                                sx={{ color: '#0284c7' }}
+                              >
+                                <VisibilityIcon fontSize="small" />
+                              </IconButton>
+                            </Tooltip>
+                            <Tooltip title="Descargar Reporte Z en PDF">
+                              <IconButton
+                                size="small"
+                                onClick={() => handleDownloadHistoricalZPdf(h)}
+                                sx={{ color: '#dc2626' }}
+                              >
+                                <PdfIcon fontSize="small" />
+                              </IconButton>
+                            </Tooltip>
+                          </Box>
                         </TableCell>
                       </TableRow>
                     );
@@ -1961,7 +2116,7 @@ export default function CashRegisterScreen() {
                 </Box>
               </Paper>
 
-              <Box sx={{ mt: 3, display: 'flex', justifyContent: 'center', gap: 2 }}>
+              <Box sx={{ mt: 3, display: 'flex', justifyContent: 'center', flexWrap: 'wrap', gap: 2 }}>
                 <Button
                   variant="outlined"
                   startIcon={<PrintIcon />}
@@ -1969,6 +2124,14 @@ export default function CashRegisterScreen() {
                   sx={{ borderRadius: 2, fontWeight: 800 }}
                 >
                   Imprimir Tirilla Térmica
+                </Button>
+                <Button
+                  variant="contained"
+                  startIcon={<DownloadIcon />}
+                  onClick={handleDownloadCurrentZPdf}
+                  sx={{ borderRadius: 2, fontWeight: 900, bgcolor: '#0284c7', '&:hover': { bgcolor: '#0369a1' } }}
+                >
+                  Descargar Reporte Z (PDF)
                 </Button>
                 <Button
                   variant="contained"
@@ -2145,15 +2308,23 @@ export default function CashRegisterScreen() {
             </Paper>
           )}
         </DialogContent>
-        <DialogActions sx={{ p: 2 }}>
+        <DialogActions sx={{ p: 2, gap: 1 }}>
           <Button onClick={() => setSelectedHistoricalZ(null)}>Cerrar</Button>
           <Button
-            variant="contained"
+            variant="outlined"
             startIcon={<PrintIcon />}
             onClick={() => window.print()}
-            sx={{ bgcolor: '#0284c7', color: '#fff', borderRadius: 2, fontWeight: 800 }}
+            sx={{ borderRadius: 2, fontWeight: 800 }}
           >
-            Imprimir
+            Imprimir Tirilla
+          </Button>
+          <Button
+            variant="contained"
+            startIcon={<DownloadIcon />}
+            onClick={() => handleDownloadHistoricalZPdf(selectedHistoricalZ)}
+            sx={{ bgcolor: '#dc2626', color: '#fff', borderRadius: 2, fontWeight: 800, '&:hover': { bgcolor: '#b91c1c' } }}
+          >
+            Descargar PDF Completo
           </Button>
         </DialogActions>
       </Dialog>
