@@ -32,7 +32,6 @@ import {
   CardActions,
   InputAdornment,
   Stack,
-  Divider,
   LinearProgress,
   Alert
 } from '@mui/material';
@@ -41,11 +40,9 @@ import {
   Edit as EditIcon,
   Delete as DeleteIcon,
   OpenInNew as OpenInNewIcon,
-  PlayCircle as PlayIcon,
   CheckCircle as CheckIcon,
   Cancel as CancelIcon,
   CloudUpload as UploadIcon,
-  Movie as MovieIcon,
   Close as ClearIcon,
   Search as SearchIcon,
   GridView as GridViewIcon,
@@ -114,7 +111,6 @@ export default function CatalogScreen() {
     price: 0,
     cost: 0,
     imageUrl: '',
-    videoUrl: '',
     tags: [] as string[],
     calories: '',
     isAvailable: true,
@@ -232,7 +228,6 @@ export default function CatalogScreen() {
         price: product.price || 0,
         cost: product.cost || 0,
         imageUrl: product.imageUrl || '',
-        videoUrl: product.videoUrl || '',
         tags: Array.isArray(product.tags) ? [...product.tags] : [],
         calories: product.calories || '',
         isAvailable: product.isAvailable ?? true,
@@ -248,7 +243,6 @@ export default function CatalogScreen() {
         price: 25000,
         cost: 8500,
         imageUrl: '',
-        videoUrl: '',
         tags: ['⭐ Especial'],
         calories: '550 kcal',
         isAvailable: true,
@@ -293,7 +287,6 @@ export default function CatalogScreen() {
       price: Math.max(0, Number(productForm.price) || 0),
       cost: Math.max(0, Number(productForm.cost) || 0),
       imageUrl: productForm.imageUrl.trim(),
-      videoUrl: productForm.videoUrl.trim(),
       tags: productForm.tags,
       calories: productForm.calories.trim(),
       isAvailable: productForm.isAvailable,
@@ -371,7 +364,6 @@ export default function CatalogScreen() {
         price: product.price,
         cost: product.cost,
         imageUrl: product.imageUrl || '',
-        videoUrl: product.videoUrl || '',
         tags: product.tags ? [...product.tags] : [],
         calories: product.calories || '',
         isAvailable: product.isAvailable,
@@ -401,17 +393,6 @@ export default function CatalogScreen() {
         };
         reader.readAsDataURL(file);
       }
-    }
-  };
-
-  const handleVideoFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      const reader = new FileReader();
-      reader.onload = () => {
-        setProductForm(prev => ({ ...prev, videoUrl: reader.result as string }));
-      };
-      reader.readAsDataURL(file);
     }
   };
 
@@ -1234,29 +1215,6 @@ export default function CatalogScreen() {
                             '&:hover': canToggleAvailability ? { opacity: 0.9 } : {}
                           }}
                         />
-
-                        {/* Indicador de Video */}
-                        {product.videoUrl && (
-                          <Tooltip title="Incluye video explicativo de cocina">
-                            <Box
-                              sx={{
-                                position: 'absolute',
-                                top: 10,
-                                right: 10,
-                                width: 28,
-                                height: 28,
-                                borderRadius: '50%',
-                                bgcolor: 'rgba(0,0,0,0.6)',
-                                color: '#ffffff',
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'center'
-                              }}
-                            >
-                              <PlayIcon sx={{ fontSize: 18 }} />
-                            </Box>
-                          </Tooltip>
-                        )}
                       </Box>
 
                       {/* Cuerpo de la Tarjeta */}
@@ -1658,7 +1616,7 @@ export default function CatalogScreen() {
           >
             <Tab label="1. Datos Generales" />
             <Tab label="2. Precios & Finanzas" />
-            <Tab label="3. Multimedia" />
+            <Tab label="3. Fotografía" />
             <Tab label="4. Etiquetas & Nutrición" />
             <Tab label={`5. Extras & Opciones (${productForm.modifiers.length})`} />
           </Tabs>
@@ -1889,51 +1847,6 @@ export default function CatalogScreen() {
                     placeholder="https://images.unsplash.com/..."
                     value={productForm.imageUrl}
                     onChange={e => setProductForm({ ...productForm, imageUrl: e.target.value })}
-                    sx={{ flexGrow: 1 }}
-                  />
-                </Box>
-              </Box>
-
-              <Divider />
-
-              {/* Video */}
-              <Box>
-                <Typography variant="subtitle2" sx={{ fontWeight: 800, color: '#1e290b', mb: 1 }}>
-                  Video de Preparación o Emplatado (Opcional):
-                </Typography>
-                {productForm.videoUrl && (
-                  <Box sx={{ position: 'relative', width: '100%', mb: 1.5 }}>
-                    <Box
-                      component="video"
-                      controls
-                      src={productForm.videoUrl}
-                      sx={{ width: '100%', height: 180, objectFit: 'cover', borderRadius: '16px', bgcolor: '#000000' }}
-                    />
-                    <IconButton
-                      size="small"
-                      onClick={() => setProductForm({ ...productForm, videoUrl: '' })}
-                      sx={{ position: 'absolute', top: 10, right: 10, bgcolor: 'rgba(0,0,0,0.7)', color: '#ffffff', '&:hover': { bgcolor: '#000000' } }}
-                    >
-                      <ClearIcon fontSize="small" />
-                    </IconButton>
-                  </Box>
-                )}
-                <Box sx={{ display: 'flex', gap: 1.5, alignItems: 'center', flexWrap: 'wrap' }}>
-                  <Button
-                    variant="outlined"
-                    component="label"
-                    startIcon={<MovieIcon />}
-                    sx={{ borderRadius: '12px', textTransform: 'none', fontWeight: 800 }}
-                  >
-                    Subir Video Local
-                    <input type="file" hidden accept="video/*" onChange={handleVideoFileChange} />
-                  </Button>
-                  <Typography variant="caption" color="text.secondary">o por URL MP4:</Typography>
-                  <TextField
-                    size="small"
-                    placeholder="https://...mp4"
-                    value={productForm.videoUrl}
-                    onChange={e => setProductForm({ ...productForm, videoUrl: e.target.value })}
                     sx={{ flexGrow: 1 }}
                   />
                 </Box>
@@ -2213,7 +2126,7 @@ export default function CatalogScreen() {
 
         <DialogContent sx={{ p: 2, pt: 1 }}>
           <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-            Los comensales pueden escanear este código QR en las mesas para visualizar la carta digital en vivo con fotos y videos.
+            Los comensales pueden escanear este código QR en las mesas para visualizar la carta digital en vivo con fotografías y detalles gastronómicos.
           </Typography>
 
           <Box

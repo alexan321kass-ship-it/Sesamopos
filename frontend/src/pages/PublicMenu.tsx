@@ -24,7 +24,6 @@ import {
 } from '@mui/material';
 import {
   Search as SearchIcon,
-  PlayCircle as PlayIcon,
   Close as CloseIcon,
   Star as StarIcon,
   LocationOn as LocationIcon,
@@ -236,7 +235,7 @@ export default function PublicMenu() {
                 mb: 2.5
               }}
             >
-              Explora nuestras creaciones con fotos, videos de preparación, maridajes sugeridos e información nutricional. Toca cualquier platillo para conocer su ficha completa.
+              Explora nuestras creaciones con fotografías de alta calidad, maridajes sugeridos e información nutricional. Toca cualquier platillo para conocer su ficha completa.
             </Typography>
 
             {/* Location & Time Info */}
@@ -486,25 +485,6 @@ export default function PublicMenu() {
                         }}
                       />
 
-                      {/* Video Indicator */}
-                      {product.videoUrl && (
-                        <Chip
-                          icon={<PlayIcon sx={{ color: '#ffffff !important', fontSize: '1.1rem' }} />}
-                          label="Video HD"
-                          size="small"
-                          sx={{
-                            position: 'absolute',
-                            top: 12,
-                            right: 12,
-                            bgcolor: 'rgba(22, 163, 74, 0.92)',
-                            color: '#ffffff',
-                            fontWeight: 800,
-                            fontSize: '0.72rem',
-                            backdropFilter: 'blur(6px)'
-                          }}
-                        />
-                      )}
-
                       {/* Category Tag */}
                       <Chip
                         label={category?.name || 'Especial'}
@@ -689,25 +669,12 @@ export default function PublicMenu() {
                 <CloseIcon />
               </IconButton>
 
-              {selectedProduct.videoUrl ? (
-                <Box
-                  component="video"
-                  controls
-                  autoPlay
-                  loop
-                  muted
-                  playsInline
-                  src={selectedProduct.videoUrl}
-                  sx={{ width: '100%', height: 300, objectFit: 'cover', display: 'block' }}
-                />
-              ) : (
-                <Box
-                  component="img"
-                  src={selectedProduct.imageUrl || 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c'}
-                  alt={selectedProduct.name}
-                  sx={{ width: '100%', height: 280, objectFit: 'cover', display: 'block' }}
-                />
-              )}
+              <Box
+                component="img"
+                src={selectedProduct.imageUrl || 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c'}
+                alt={selectedProduct.name}
+                sx={{ width: '100%', height: 280, objectFit: 'cover', display: 'block' }}
+              />
             </Box>
 
             <DialogContent sx={{ p: { xs: 2, sm: 3 } }}>
