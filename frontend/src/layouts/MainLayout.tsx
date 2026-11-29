@@ -60,6 +60,9 @@ import {
   Pause as PauseIcon,
   PlayArrow as PlayArrowIcon,
   StopCircle as StopCircleIcon,
+  PhoneIphone as PhoneIphoneIcon,
+  LaptopMac as LaptopMacIcon,
+  IosShare as IosShareIcon,
 } from '@mui/icons-material';
 import { useAuthStore } from '../store/authStore';
 import { mockApi } from '../services/mockApi';
@@ -115,6 +118,7 @@ export default function MainLayout() {
   const [inventory, setInventory] = useState<InventoryItem[]>([]);
   const [installPrompt, setInstallPrompt] = useState<any>(null);
   const [isAppInstalled, setIsAppInstalled] = useState(false);
+  const [installModalOpen, setInstallModalOpen] = useState(false);
   
   const navigate = useNavigate();
   const location = useLocation();
@@ -285,7 +289,7 @@ export default function MainLayout() {
         setIsAppInstalled(true);
       }
     } else {
-      alert('Para instalar Sésamo POS como app en tu computadora:\n\n1. En Google Chrome, mira arriba a la derecha en la barra de direcciones.\n2. Haz clic en el ícono de pantalla con una flecha hacia abajo (Instalar Sésamo POS).\n3. O abre el menú de Chrome (los 3 puntos ⋮) > "Guardar y compartir" > "Instalar Sésamo POS".');
+      setInstallModalOpen(true);
     }
   };
 
@@ -1228,6 +1232,109 @@ export default function MainLayout() {
             sx={{ borderRadius: '10px', textTransform: 'none', fontWeight: 800, bgcolor: '#dc2626', '&:hover': { bgcolor: '#b91c1c' } }}
           >
             {shiftActionLoading ? 'Finalizando...' : 'Sí, Finalizar mi Turno'}
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      {/* Modal Guía de Instalación para iPhone, Mac y Escritorio */}
+      <Dialog
+        open={installModalOpen}
+        onClose={() => setInstallModalOpen(false)}
+        maxWidth="sm"
+        fullWidth
+        slotProps={{
+          paper: {
+            sx: {
+              borderRadius: '20px',
+              p: 1,
+              boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.25)',
+            }
+          }
+        }}
+      >
+        <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1.5, pb: 1 }}>
+          <Avatar sx={{ bgcolor: '#ecfccb', color: '#4d7c0f' }}>
+            <InstallIcon />
+          </Avatar>
+          <Box>
+            <Typography variant="h6" sx={{ fontWeight: 800, color: '#1e290b' }}>
+              Instalar Sésamo POS como Aplicación
+            </Typography>
+            <Typography variant="caption" sx={{ color: '#64748b' }}>
+              Acceso directo rápido a pantalla completa sin barra de navegación
+            </Typography>
+          </Box>
+        </DialogTitle>
+        <DialogContent dividers sx={{ py: 2.5 }}>
+          <Stack spacing={2.5}>
+            {/* Opción 1: iPhone / iPad */}
+            <Paper elevation={0} sx={{ p: 2, borderRadius: '14px', border: '1.5px solid #e2e8f0', bgcolor: '#f8fafc' }}>
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.2, mb: 1 }}>
+                <PhoneIphoneIcon sx={{ color: '#0284c7' }} />
+                <Typography variant="subtitle2" sx={{ fontWeight: 800, color: '#0f172a' }}>
+                  En iPhone / iPad (Safari)
+                </Typography>
+                <Chip size="small" label="iOS" sx={{ height: 20, fontSize: '0.7rem', fontWeight: 700, bgcolor: '#e0f2fe', color: '#0369a1' }} />
+              </Box>
+              <Typography variant="body2" sx={{ color: '#475569', fontSize: '0.85rem', lineHeight: 1.6 }}>
+                1. Abre <b>https://sesamo.com.co/pos/</b> en <b>Safari</b>.<br />
+                2. Toca el botón <b>Compartir</b> en la barra inferior (el ícono de un cuadrado con una flecha hacia arriba <IosShareIcon sx={{ fontSize: 14, verticalAlign: 'middle', color: '#0284c7' }} />).<br />
+                3. Desliza hacia abajo en el menú y toca <b>"Agregar al inicio"</b> (o <i>"Añadir a pantalla de inicio"</i>).<br />
+                4. Pulsa <b>"Agregar"</b> arriba a la derecha.<br />
+                <b>¡Listo!</b> Se añadirá el ícono de Sésamo a tu pantalla y abrirá como app completa.
+              </Typography>
+            </Paper>
+
+            {/* Opción 2: Mac Safari */}
+            <Paper elevation={0} sx={{ p: 2, borderRadius: '14px', border: '1.5px solid #e2e8f0', bgcolor: '#f8fafc' }}>
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.2, mb: 1 }}>
+                <LaptopMacIcon sx={{ color: '#65a30d' }} />
+                <Typography variant="subtitle2" sx={{ fontWeight: 800, color: '#0f172a' }}>
+                  En Mac (Safari en macOS Sonoma o posterior)
+                </Typography>
+                <Chip size="small" label="Mac App" sx={{ height: 20, fontSize: '0.7rem', fontWeight: 700, bgcolor: '#ecfccb', color: '#365314' }} />
+              </Box>
+              <Typography variant="body2" sx={{ color: '#475569', fontSize: '0.85rem', lineHeight: 1.6 }}>
+                1. Abre el sistema en <b>Safari</b> en tu Mac.<br />
+                2. En la barra de menús superior de tu Mac, haz clic en <b>Archivo (File)</b>.<br />
+                3. Selecciona <b>"Agregar al Dock..." (Add to Dock...)</b>.<br />
+                4. Confirma haciendo clic en <b>"Agregar"</b>.<br />
+                <b>¡Listo!</b> Quedará en tu Dock y abrirá en su propia ventana sin barras de navegador.
+              </Typography>
+            </Paper>
+
+            {/* Opción 3: Mac o PC con Chrome / Edge */}
+            <Paper elevation={0} sx={{ p: 2, borderRadius: '14px', border: '1.5px solid #e2e8f0', bgcolor: '#f8fafc' }}>
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.2, mb: 1 }}>
+                <DashboardIcon sx={{ color: '#ea580c' }} />
+                <Typography variant="subtitle2" sx={{ fontWeight: 800, color: '#0f172a' }}>
+                  En Mac / PC (Google Chrome o Microsoft Edge)
+                </Typography>
+                <Chip size="small" label="Chrome / Edge" sx={{ height: 20, fontSize: '0.7rem', fontWeight: 700, bgcolor: '#ffedd5', color: '#c2410c' }} />
+              </Box>
+              <Typography variant="body2" sx={{ color: '#475569', fontSize: '0.85rem', lineHeight: 1.6 }}>
+                1. Mira la barra de direcciones arriba a la derecha.<br />
+                2. Haz clic en el ícono de pantalla con una flecha hacia abajo (<b>"Instalar Sésamo POS"</b>).<br />
+                3. O abre el menú de tres puntos (⋮) &gt; <b>"Guardar y compartir"</b> &gt; <b>"Instalar Sésamo POS"</b>.
+              </Typography>
+            </Paper>
+          </Stack>
+        </DialogContent>
+        <DialogActions sx={{ px: 3, pb: 2 }}>
+          <Button
+            variant="contained"
+            onClick={() => setInstallModalOpen(false)}
+            sx={{
+              borderRadius: '10px',
+              textTransform: 'none',
+              fontWeight: 800,
+              bgcolor: '#1e290b',
+              color: '#ffffff',
+              '&:hover': { bgcolor: '#2e3e14' },
+              px: 3,
+            }}
+          >
+            Entendido
           </Button>
         </DialogActions>
       </Dialog>

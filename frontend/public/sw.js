@@ -1,10 +1,10 @@
-// Sésamo POS Service Worker v5 - Auto-cache refresh
-const CACHE_NAME = 'sesamo-pos-v5';
+// Sésamo POS Service Worker v7 - Auto-cache refresh & PWA support
+const CACHE_NAME = 'sesamo-pos-v7';
 const STATIC_ASSETS = [
-  '/manifest.json',
-  '/logo.png',
-  '/icon-512.png',
-  '/icon-192.png'
+  './manifest.json',
+  './logo.png',
+  './icon-512.png',
+  './icon-192.png'
 ];
 
 // Install: Cache essential static images and skip waiting immediately
@@ -49,7 +49,7 @@ self.addEventListener('fetch', (event) => {
   // Navigation requests (HTML documents): NEVER serve stale cache, always fetch fresh from network!
   if (event.request.mode === 'navigate' || event.request.destination === 'document' || url.pathname.endsWith('index.html')) {
     event.respondWith(
-      fetch(event.request).catch(() => caches.match('/index.html'))
+      fetch(event.request).catch(() => caches.match('./index.html') || caches.match('index.html'))
     );
     return;
   }
