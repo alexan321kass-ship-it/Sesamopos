@@ -293,7 +293,7 @@ export default function Dashboard() {
 
     // Solo órdenes efectivamente PAGADAS durante el turno activo (o del día de hoy si la caja está cerrada)
     const paidSalonOrders = orders.filter((o) => {
-      if (o.status !== 'PAGADO') return false;
+      if (o.status !== 'PAGADO' && !o.paidAt) return false;
       if (isShiftActive) {
         return (
           o.registerId === cashRegister?.id ||
@@ -330,7 +330,7 @@ export default function Dashboard() {
     const avgDeliveryTicket = completedDeliveries.length > 0 ? Math.round(deliverySales / completedDeliveries.length) : 0;
 
     // Cuentas y mesas en consumo pendientes de cobrar
-    const pendingOrders = orders.filter((o) => o.status !== 'PAGADO' && o.status !== 'CANCELADO');
+    const pendingOrders = orders.filter((o) => o.status !== 'PAGADO' && !o.paidAt && o.status !== 'CANCELADO');
     const pendingVolume = pendingOrders.reduce((sum, o) => sum + (o.total || 0), 0);
 
     // Fondo inicial de caja y efectivo físico esperado en gaveta
@@ -461,7 +461,7 @@ export default function Dashboard() {
 
     // Filtrar ventas de salón cobradas
     orders.forEach((o) => {
-      if (o.status !== 'PAGADO') return;
+      if (o.status !== 'PAGADO' && !o.paidAt) return;
       const ts = parseDateOrTimestamp(o.paidAt || o.createdAt);
       if (isShiftActive && shiftStart > 0 && ts < shiftStart) return;
       const h = getColombiaHour(ts);

@@ -172,12 +172,14 @@ export default function TablesScreen() {
 
   // Find active order for a table (En autoservicio, PAGADO sigue activo hasta que se desocupa la mesa)
   const getActiveOrderForTable = (table: Table): Order | undefined => {
+    if (table.status === 'DISPONIBLE') return undefined;
     return orders.find(o =>
       (o.id === table.currentOrderId ||
        o.orderNumber === table.currentOrderId ||
        o.tableId === table.id ||
        o.tableId === table.number.toString()) &&
-      o.status !== 'CANCELADO'
+      o.status !== 'CANCELADO' &&
+      !(Boolean(o.paidAt) && o.status === 'ENTREGADO' && !table.currentOrderId)
     );
   };
 

@@ -90,7 +90,7 @@ export class OrdersService {
       if (tIndex !== -1) {
         if (status === 'LISTO') {
           tables[tIndex].status = 'PEDIDO_LISTO';
-        } else if (status === 'PAGADO' || status === 'ENTREGADO' || status === 'EN_COCINA' || status === 'EN_PREPARACION' || status === 'CREADO') {
+        } else if (status === 'EN_COCINA' || status === 'EN_PREPARACION' || status === 'CREADO') {
           tables[tIndex].status = 'OCUPADA';
         }
         await this.db.setAll('tables', tables);

@@ -403,12 +403,6 @@ export default function PosScreen() {
 
   const handleSendToKitchen = async () => {
     if (posStore.items.length === 0 || isSubmittingKitchen) return;
-    if (!posStore.editingOrderId) {
-      alert(
-        '⛔ BLOQUEO DE AUTOSERVICIO:\n\nEn este restaurante primero se paga y después se procesa el pedido en cocina.\n\nNo es posible enviar pedidos a cocina sin registrar el cobro previo. Por favor utiliza el botón "💵 Cobrar y Pasar a Cocina".'
-      );
-      return;
-    }
     if (!posStore.currentTableId && !posStore.editingOrderId) {
       setPendingAction('KITCHEN');
       setBarPromptOpen(true);
@@ -514,7 +508,7 @@ export default function PosScreen() {
           alert('¡Pedido editado y actualizado en cocina exitosamente! 🍳');
         }
       } else {
-        await mockApi.orders.create({
+        const newOrder = await mockApi.orders.create({
           orderNumber: Math.floor(1000 + Math.random() * 9000).toString(),
           items: posStore.items,
           subtotal: totals.subtotal,
@@ -527,7 +521,14 @@ export default function PosScreen() {
           waiterId: user?.id || '2',
           waiterName: user?.name || 'Carlos Ruiz'
         });
-        alert(`Pedido ${isBarSale ? 'de Barra' : ''} enviado a cocina exitosamente 🍳`);
+
+        if (tableId && !isBarSale) {
+          try {
+            await mockApi.tables.updateStatus(tableId, 'OCUPADA');
+          } catch (e) {}
+        }
+        playKitchenBellSound();
+        alert(`¡Comanda #${newOrder.orderNumber} enviada a cocina exitosamente! 🍳🔔\n${isBarSale ? 'Atención en Barra' : `Mesa asignada: ${tableId}`}`);
       }
       posStore.clearOrder();
       setHasPromptedForBar(false);
@@ -1513,49 +1514,93 @@ export default function PosScreen() {
             </Typography>
           </Box>
 
-          {/* Botonera de Acción Inferior: Modalidad Autoservicio (Primero se Paga, luego a Cocina) */}
+          {/* Botonera de Acción Inferior: Servicio a Mesa (Primero Cocina) y Cobro Inmediato */}
           <Stack spacing={1}>
-            <Button
-              fullWidth
-              variant="contained"
-              size="large"
-              startIcon={<CashIcon sx={{ fontSize: 24 }} />}
-              onClick={handleOpenBilling}
-              disabled={posStore.items.length === 0}
-              sx={{
-                bgcolor: '#16a34a',
-                color: '#ffffff',
-                fontWeight: 900,
-                py: 1.5,
-                fontSize: '0.98rem',
-                borderRadius: '16px',
-                boxShadow: '0 6px 18px rgba(22, 163, 74, 0.35)',
-                '&:hover': { bgcolor: '#15803d' }
-              }}
-            >
-              💵 Cobrar y Pasar a Cocina
-            </Button>
-
-            {posStore.editingOrderId && (
-              <Button
-                fullWidth
-                variant="outlined"
-                size="small"
-                startIcon={<KitchenIcon sx={{ fontSize: 16 }} />}
-                onClick={handleSendToKitchen}
-                disabled={posStore.items.length === 0 || isSubmittingKitchen}
-                sx={{
-                  color: '#ea580c',
-                  borderColor: '#ea580c',
-                  fontWeight: 800,
-                  fontSize: '0.8rem',
-                  py: 0.8,
-                  borderRadius: '12px',
-                  '&:hover': { bgcolor: '#fff7ed' }
-                }}
-              >
-                🍳 Actualizar comanda en cocina
-              </Button>
+            {posStore.editingOrderId ? (
+              <>
+                <Button
+                  fullWidth
+                  variant="contained"
+                  size="large"
+                  startIcon={<KitchenIcon sx={{ fontSize: 22 }} />}
+                  onClick={handleSendToKitchen}
+                  disabled={posStore.items.length === 0 || isSubmittingKitchen}
+                  sx={{
+                    bgcolor: '#ea580c',
+                    color: '#ffffff',
+                    fontWeight: 900,
+                    py: 1.4,
+                    fontSize: '0.95rem',
+                    borderRadius: '16px',
+                    boxShadow: '0 6px 18px rgba(234, 88, 12, 0.35)',
+                    '&:hover': { bgcolor: '#c2410c' }
+                  }}
+                >
+                  🍳 Actualizar Comanda en Cocina
+                </Button>
+                <Button
+                  fullWidth
+                  variant="outlined"
+                  size="medium"
+                  startIcon={<CashIcon sx={{ fontSize: 20 }} />}
+                  onClick={handleOpenBilling}
+                  disabled={posStore.items.length === 0}
+                  sx={{
+                    color: '#16a34a',
+                    borderColor: '#16a34a',
+                    bgcolor: '#f0fdf4',
+                    fontWeight: 800,
+                    py: 1.1,
+                    borderRadius: '14px',
+                    '&:hover': { bgcolor: '#dcfce7', borderColor: '#15803d' }
+                  }}
+                >
+                  💵 Proceder al Cobro en Caja
+                </Button>
+              </>
+            ) : (
+              <>
+                <Button
+                  fullWidth
+                  variant="contained"
+                  size="large"
+                  startIcon={<KitchenIcon sx={{ fontSize: 24 }} />}
+                  onClick={handleSendToKitchen}
+                  disabled={posStore.items.length === 0 || isSubmittingKitchen}
+                  sx={{
+                    bgcolor: '#ea580c',
+                    color: '#ffffff',
+                    fontWeight: 900,
+                    py: 1.5,
+                    fontSize: '0.98rem',
+                    borderRadius: '16px',
+                    boxShadow: '0 6px 18px rgba(234, 88, 12, 0.35)',
+                    '&:hover': { bgcolor: '#c2410c' }
+                  }}
+                >
+                  🍳 Enviar a Cocina (Servicio a Mesa)
+                </Button>
+                <Button
+                  fullWidth
+                  variant="outlined"
+                  size="medium"
+                  startIcon={<CashIcon sx={{ fontSize: 20 }} />}
+                  onClick={handleOpenBilling}
+                  disabled={posStore.items.length === 0}
+                  sx={{
+                    color: '#16a34a',
+                    borderColor: '#16a34a',
+                    bgcolor: '#f0fdf4',
+                    fontWeight: 800,
+                    py: 1.1,
+                    fontSize: '0.88rem',
+                    borderRadius: '14px',
+                    '&:hover': { bgcolor: '#dcfce7', borderColor: '#15803d' }
+                  }}
+                >
+                  💵 Cobro Inmediato (Mostrador / Barra)
+                </Button>
+              </>
             )}
           </Stack>
         </Box>

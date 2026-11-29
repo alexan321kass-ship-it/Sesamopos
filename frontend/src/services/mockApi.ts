@@ -1550,12 +1550,16 @@ export const mockApi = {
       } catch (e) {}
 
       if (index !== -1) {
+        const wasPaid = orders[index].status === 'PAGADO' || Boolean(orders[index].paidAt);
         orders[index].status = status;
         if (status === 'ENTREGADO') {
           orders[index].items = (orders[index].items || []).map(it => ({
             ...it,
             isDelivered: true
           }));
+        }
+        if (wasPaid) {
+          orders[index].paidAt = orders[index].paidAt || Date.now();
         }
         saveStoredOrders(orders);
         updatedOrder = orders[index];
@@ -1569,7 +1573,7 @@ export const mockApi = {
           if (tIndex !== -1) {
             if (status === 'LISTO') {
               tables[tIndex].status = 'PEDIDO_LISTO';
-            } else if (status === 'PAGADO' || status === 'ENTREGADO' || status === 'EN_COCINA' || status === 'EN_PREPARACION' || status === 'CREADO') {
+            } else if (status === 'EN_COCINA' || status === 'EN_PREPARACION' || status === 'CREADO') {
               tables[tIndex].status = 'OCUPADA';
             }
             saveStoredTables(tables);

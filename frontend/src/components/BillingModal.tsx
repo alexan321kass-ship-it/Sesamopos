@@ -271,11 +271,13 @@ export default function BillingModal({ open, onClose, order, table, onPaymentSuc
         }
       }
 
-      // En autoservicio, si se asignó una mesa para consumir en el local, la mesa permanece OCUPADA
+      // Si la cuenta se está cobrando después de que la comida ya fue servida (ENTREGADO), la mesa se libera (DISPONIBLE).
+      // Si es un cobro por adelantado (mostrador/autoservicio), la mesa permanece OCUPADA mientras los comensales comen.
       const tableIdAssigned = table?.id || order.tableId;
       if (tableIdAssigned && String(tableIdAssigned).toLowerCase() !== 'barra') {
         try {
-          await mockApi.tables.updateStatus(tableIdAssigned, 'OCUPADA');
+          const isAlreadyServed = order.status === 'ENTREGADO';
+          await mockApi.tables.updateStatus(tableIdAssigned, isAlreadyServed ? 'DISPONIBLE' : 'OCUPADA');
         } catch (e) {
           console.warn('No se pudo actualizar la mesa:', e);
         }
