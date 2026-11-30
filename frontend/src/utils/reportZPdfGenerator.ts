@@ -43,6 +43,8 @@ export interface ReportZPdfPayload {
   cardDigitalSales: number;
   totalTurnoSales: number;
   totalTips: number;
+  restaurantSalesTotal?: number;
+  storeSalesTotal?: number;
 
   // Auditoría
   paidOrdersCount: number;
@@ -219,6 +221,8 @@ export function generateReportZPdf(data: ReportZPdfPayload): jsPDF {
       ['Efectivo Total (Salón + Domicilios)', 'Físico', `$${(data.cashSales || 0).toLocaleString('es-CO')}`],
       ['Tarjetas Débito / Crédito / Datáfono / Digital', 'Electrónico', `$${(data.cardDigitalSales || 0).toLocaleString('es-CO')}`],
       ['TOTAL VENTAS FACTURADAS DEL TURNO', '100% Ventas', `$${(data.totalTurnoSales || 0).toLocaleString('es-CO')}`],
+      ['  • Ventas Restaurante (Comida / Cocina)', 'Restaurante', `$${(data.restaurantSalesTotal ?? (data.totalTurnoSales - (data.storeSalesTotal || 0))).toLocaleString('es-CO')}`],
+      ['  • Ventas Tienda / Despensa', 'Tienda', `$${(data.storeSalesTotal || 0).toLocaleString('es-CO')}`],
       ['Propinas Voluntarias Recaudadas (Personal)', 'Servicio', `$${(data.totalTips || 0).toLocaleString('es-CO')}`],
       ['Total de Comandas / Órdenes Atendidas', 'Auditoría', `${data.paidOrdersCount || data.orders.length} órdenes`],
       ['Ticket Promedio por Pedido', 'KPI', data.paidOrdersCount > 0 ? `$${Math.round(data.totalTurnoSales / data.paidOrdersCount).toLocaleString('es-CO')}` : '$0'],

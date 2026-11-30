@@ -116,6 +116,7 @@ export interface Product {
   imageUrl?: string;
   videoUrl?: string;
   tags?: string[];
+  productType?: 'RESTAURANTE' | 'TIENDA';
   rating?: number;
   calories?: string;
   isAvailable: boolean;
@@ -162,6 +163,7 @@ export interface OrderItem {
   modifiers: OrderItemModifier[];
   notes?: string;
   isDelivered?: boolean;
+  productType?: 'RESTAURANTE' | 'TIENDA';
 }
 
 export interface Order {

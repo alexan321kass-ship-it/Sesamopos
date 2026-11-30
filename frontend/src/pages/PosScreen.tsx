@@ -48,6 +48,7 @@ import { useAuthStore } from '../store/authStore';
 import { mockApi } from '../services/mockApi';
 import { Category, Product, OrderItemModifier, ModifierOption, ModifierGroup, Order, Table, Customer, InventoryItem, Recipe } from '../types';
 import { playKitchenBellSound } from '../utils/audioAlerts';
+import { isStoreProduct } from '../utils/productUtils';
 import BillingModal from '../components/BillingModal';
 
 const QUICK_KITCHEN_NOTES = [
@@ -66,6 +67,7 @@ export default function PosScreen() {
   const [products, setProducts] = useState<Product[]>([]);
   const [tables, setTables] = useState<Table[]>([]);
   const [selectedCategoryId, setSelectedCategoryId] = useState<string>('ALL');
+  const [saleTypeFilter, setSaleTypeFilter] = useState<'ALL' | 'RESTAURANTE' | 'TIENDA'>('ALL');
   const [searchQuery, setSearchQuery] = useState<string>('');
   
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
@@ -287,9 +289,11 @@ export default function PosScreen() {
       .reduce((sum, i) => sum + i.quantity, 0);
   };
 
-  // Filtrado de productos por búsqueda
+  // Filtrado de productos por búsqueda y canal (Restaurante vs Tienda)
   const displayedProducts = products.filter(p => {
     if (!p.isActive) return false;
+    if (saleTypeFilter === 'RESTAURANTE' && isStoreProduct(p)) return false;
+    if (saleTypeFilter === 'TIENDA' && !isStoreProduct(p)) return false;
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase().trim();
       const nameMatch = p.name.toLowerCase().includes(q);
@@ -527,8 +531,13 @@ export default function PosScreen() {
             await mockApi.tables.updateStatus(tableId, 'OCUPADA');
           } catch (e) {}
         }
-        playKitchenBellSound();
-        alert(`¡Comanda #${newOrder.orderNumber} enviada a cocina exitosamente! 🍳🔔\n${isBarSale ? 'Atención en Barra' : `Mesa asignada: ${tableId}`}`);
+        const hasKitchenItems = posStore.items.some(i => !isStoreProduct(i));
+        if (hasKitchenItems) {
+          playKitchenBellSound();
+          alert(`¡Comanda #${newOrder.orderNumber} enviada a cocina exitosamente! 🍳🔔\n${isBarSale ? 'Atención en Barra' : `Mesa asignada: ${tableId}`}`);
+        } else {
+          alert(`¡Pedido de Tienda #${newOrder.orderNumber} guardado exitosamente! 🛒\n(No requiere preparación en cocina)`);
+        }
       }
       posStore.clearOrder();
       setHasPromptedForBar(false);
@@ -700,6 +709,55 @@ export default function PosScreen() {
                   ) : null,
                   sx: { borderRadius: '12px', bgcolor: '#f8fafc', fontWeight: 600 }
                 }
+              }}
+            />
+          </Box>
+
+          {/* Selector de Canal: Todo / Restaurante / Tienda */}
+          <Box sx={{ display: 'flex', gap: 1, alignItems: 'center', mb: 1, overflowX: 'auto', pb: 0.2 }}>
+            <Chip
+              size="small"
+              label={`✨ Todo (${products.length})`}
+              onClick={() => setSaleTypeFilter('ALL')}
+              sx={{
+                fontWeight: 800,
+                fontSize: '0.76rem',
+                borderRadius: '10px',
+                cursor: 'pointer',
+                bgcolor: saleTypeFilter === 'ALL' ? '#1e290b' : '#f8fafc',
+                color: saleTypeFilter === 'ALL' ? '#ffffff' : '#475569',
+                border: `1px solid ${saleTypeFilter === 'ALL' ? '#1e290b' : '#e2e8f0'}`,
+                flexShrink: 0
+              }}
+            />
+            <Chip
+              size="small"
+              label={`🍽️ Restaurante (${products.filter(p => !isStoreProduct(p)).length})`}
+              onClick={() => setSaleTypeFilter('RESTAURANTE')}
+              sx={{
+                fontWeight: 800,
+                fontSize: '0.76rem',
+                borderRadius: '10px',
+                cursor: 'pointer',
+                bgcolor: saleTypeFilter === 'RESTAURANTE' ? '#166534' : '#f0fdf4',
+                color: saleTypeFilter === 'RESTAURANTE' ? '#ffffff' : '#166534',
+                border: `1px solid ${saleTypeFilter === 'RESTAURANTE' ? '#166534' : '#bbf7d0'}`,
+                flexShrink: 0
+              }}
+            />
+            <Chip
+              size="small"
+              label={`🛒 Tienda (${products.filter(p => isStoreProduct(p)).length})`}
+              onClick={() => setSaleTypeFilter('TIENDA')}
+              sx={{
+                fontWeight: 800,
+                fontSize: '0.76rem',
+                borderRadius: '10px',
+                cursor: 'pointer',
+                bgcolor: saleTypeFilter === 'TIENDA' ? '#b45309' : '#fffbeb',
+                color: saleTypeFilter === 'TIENDA' ? '#ffffff' : '#b45309',
+                border: `1px solid ${saleTypeFilter === 'TIENDA' ? '#b45309' : '#fde68a'}`,
+                flexShrink: 0
               }}
             />
           </Box>
@@ -905,6 +963,27 @@ export default function PosScreen() {
                             >
                               <CheckIcon sx={{ fontSize: 15 }} />
                               {inCartCount} en comanda
+                            </Box>
+                          )}
+
+                          {/* Badge de Tienda */}
+                          {isStoreProduct(product) && (
+                            <Box
+                              sx={{
+                                position: 'absolute',
+                                top: 10,
+                                right: 10,
+                                bgcolor: '#b45309',
+                                color: '#ffffff',
+                                px: 1,
+                                py: 0.3,
+                                borderRadius: '8px',
+                                fontWeight: 800,
+                                fontSize: '0.68rem',
+                                boxShadow: '0 2px 6px rgba(0,0,0,0.25)'
+                              }}
+                            >
+                              🛒 Tienda
                             </Box>
                           )}
 

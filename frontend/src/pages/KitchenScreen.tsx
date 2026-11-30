@@ -46,6 +46,7 @@ import { Order } from '../types';
 import { playKitchenBellSound, playOrderReadySound } from '../utils/audioAlerts';
 import { subscribeRealtimeEvents } from '../services/eventBus';
 import { parseDateOrTimestamp } from '../utils/timeUtils';
+import { isStoreProduct } from '../utils/productUtils';
 
 export type KitchenDisplayOrder = Order & {
   deliveryOriginalId?: string;
@@ -115,46 +116,54 @@ export default function KitchenScreen() {
         mockApi.deliveries.getAll(),
       ]);
 
-      // 1. Active table orders (En autoservicio los pedidos pagados y en cocina entran a preparar)
+      // 1. Active table orders (Filtrar únicamente ítems que requieren preparación en cocina)
       const salonKitchenOrders: KitchenDisplayOrder[] = (allOrders || [])
         .filter((o) =>
           ['CREADO', 'CONFIRMADO', 'EN_COCINA', 'EN_PREPARACION', 'LISTO', 'PAGADO'].includes(o.status)
         )
-        .map((o) => ({
-          ...o,
-          createdAt: parseDateOrTimestamp(o.createdAt),
-          items: Array.isArray(o.items) ? o.items : [],
-        }));
+        .map((o) => {
+          const kitchenItems = (Array.isArray(o.items) ? o.items : []).filter(item => !isStoreProduct(item));
+          return {
+            ...o,
+            createdAt: parseDateOrTimestamp(o.createdAt),
+            items: kitchenItems,
+          };
+        })
+        .filter((o) => o.items.length > 0);
 
       // 2. Active delivery orders
       const activeDeliveries: KitchenDisplayOrder[] = (allDeliveries || [])
         .filter((d) =>
           ['PENDIENTE', 'EN_PREPARACION', 'LISTO'].includes((d.deliveryStatus as any) || d.status || '')
         )
-        .map((d) => ({
-          id: `deliv-${d.id}`,
-          orderNumber: d.orderNumber || `DOM-${d.id}`,
-          tableId: 'DOMICILIO',
-          tableName: d.customer?.name ? ` ${d.customer.name}` : ' Domicilio Express',
-          waiterId: d.deliveryRiderId || undefined,
-          waiterName: d.deliveryRiderName || ((d as any).riderName ? (d as any).riderName : 'Por asignar repartidor'),
-          items: Array.isArray(d.items) ? d.items : [],
-          subtotal: d.subtotal || 0,
-          discount: d.discount || 0,
-          tax: d.tax || 0,
-          total: d.total || 0,
-          status: (
-            (d.deliveryStatus === 'PENDIENTE' || d.status === 'CREADO') ? 'CREADO' :
-            (d.deliveryStatus === 'EN_PREPARACION' || d.status === 'EN_PREPARACION') ? 'EN_PREPARACION' :
-            ((d.deliveryStatus as any) === 'LISTO' || d.status === 'LISTO') ? 'LISTO' : 'EN_PREPARACION'
-          ) as any,
-          type: 'DOMICILIO' as any,
-          createdAt: parseDateOrTimestamp(d.createdAt),
-          customerName: d.customer?.name || 'Cliente Domicilio',
-          deliveryOriginalId: d.id,
-          deliveryAddress: d.deliveryAddress || d.customer?.address || '',
-          deliveryCustomerName: d.customer?.name || 'Cliente Domicilio',
-        }));
+        .map((d) => {
+          const kitchenItems = (Array.isArray(d.items) ? d.items : []).filter(item => !isStoreProduct(item));
+          return {
+            id: `deliv-${d.id}`,
+            orderNumber: d.orderNumber || `DOM-${d.id}`,
+            tableId: 'DOMICILIO',
+            tableName: d.customer?.name ? ` ${d.customer.name}` : ' Domicilio Express',
+            waiterId: d.deliveryRiderId || undefined,
+            waiterName: d.deliveryRiderName || ((d as any).riderName ? (d as any).riderName : 'Por asignar repartidor'),
+            items: kitchenItems,
+            subtotal: d.subtotal || 0,
+            discount: d.discount || 0,
+            tax: d.tax || 0,
+            total: d.total || 0,
+            status: (
+              (d.deliveryStatus === 'PENDIENTE' || d.status === 'CREADO') ? 'CREADO' :
+              (d.deliveryStatus === 'EN_PREPARACION' || d.status === 'EN_PREPARACION') ? 'EN_PREPARACION' :
+              ((d.deliveryStatus as any) === 'LISTO' || d.status === 'LISTO') ? 'LISTO' : 'EN_PREPARACION'
+            ) as any,
+            type: 'DOMICILIO' as any,
+            createdAt: parseDateOrTimestamp(d.createdAt),
+            customerName: d.customer?.name || 'Cliente Domicilio',
+            deliveryOriginalId: d.id,
+            deliveryAddress: d.deliveryAddress || d.customer?.address || '',
+            deliveryCustomerName: d.customer?.name || 'Cliente Domicilio',
+          };
+        })
+        .filter((d) => d.items.length > 0);
 
       const combinedOrders = [...salonKitchenOrders, ...activeDeliveries].sort(
         (a, b) => (a.createdAt || 0) - (b.createdAt || 0)

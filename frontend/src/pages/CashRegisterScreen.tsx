@@ -62,6 +62,7 @@ import { CashRegister, Order, DeliveryOrder, Table as RestaurantTable, StoreSett
 import BillingModal from '../components/BillingModal';
 import { parseDateOrTimestamp } from '../utils/timeUtils';
 import { downloadReportZPdf, ReportZPdfPayload } from '../utils/reportZPdfGenerator';
+import { isStoreProduct } from '../utils/productUtils';
 import { SESAMO_TICKET_LOGO_DATA_URL } from '../assets/logoBase64';
 
 export default function CashRegisterScreen() {
@@ -224,6 +225,8 @@ export default function CashRegisterScreen() {
     try {
       const snapshot = {
         totalTurnoSales,
+        restaurantSalesTotal,
+        storeSalesTotal,
         cashSales,
         cardDigitalSales,
         salonCashSales,
@@ -281,6 +284,8 @@ export default function CashRegisterScreen() {
         cashSales,
         cardDigitalSales,
         totalTurnoSales,
+        restaurantSalesTotal,
+        storeSalesTotal,
         totalTips,
         paidOrdersCount: paidOrders.length,
         completedDeliveriesCount: completedDeliveries.length,
@@ -354,6 +359,8 @@ export default function CashRegisterScreen() {
         cashSales: snap.cashSales || 0,
         cardDigitalSales: snap.cardDigitalSales || 0,
         totalTurnoSales: snap.totalTurnoSales || 0,
+        restaurantSalesTotal: snap.restaurantSalesTotal,
+        storeSalesTotal: snap.storeSalesTotal,
         totalTips: snap.totalTips || 0,
         paidOrdersCount: snap.paidOrdersCount || histOrders.length,
         completedDeliveriesCount: snap.completedDeliveriesCount || histDeliveries.length,
@@ -521,6 +528,36 @@ export default function CashRegisterScreen() {
   const totalTurnoSales = cashSales + cardDigitalSales;
 
   const totalTips = paidOrders.reduce((sum, o) => sum + (o.tip || 0), 0);
+
+  // Desglose de Ventas: Restaurante vs Tienda
+  const { restaurantSalesTotal, storeSalesTotal } = useMemo(() => {
+    let restTotal = 0;
+    let storeTotal = 0;
+
+    paidOrders.forEach(o => {
+      (o.items || []).forEach(it => {
+        const itemAmount = Number(it.totalPrice) || ((Number(it.unitPrice) || 0) * (Number(it.quantity) || 1));
+        if (isStoreProduct(it)) {
+          storeTotal += itemAmount;
+        } else {
+          restTotal += itemAmount;
+        }
+      });
+    });
+
+    completedDeliveries.forEach(d => {
+      (d.items || []).forEach(it => {
+        const itemAmount = Number(it.totalPrice) || ((Number(it.unitPrice) || 0) * (Number(it.quantity) || 1));
+        if (isStoreProduct(it)) {
+          storeTotal += itemAmount;
+        } else {
+          restTotal += itemAmount;
+        }
+      });
+    });
+
+    return { restaurantSalesTotal: restTotal, storeSalesTotal: storeTotal };
+  }, [paidOrders, completedDeliveries]);
 
   const manualIngresos = manualMovements
     .filter(m => m.amount > 0)
@@ -943,6 +980,14 @@ export default function CashRegisterScreen() {
                 <Typography variant="caption" color="text.secondary">
                   {paidOrders.length} salón • {completedDeliveries.length} domicilios
                 </Typography>
+                <Box sx={{ mt: 0.8, pt: 0.8, borderTop: '1px dashed #e2e8f0', display: 'flex', justifyContent: 'space-between', fontSize: '0.72rem' }}>
+                  <Typography variant="caption" sx={{ fontWeight: 800, color: '#166534' }}>
+                    🍽️ Rest: ${restaurantSalesTotal.toLocaleString()}
+                  </Typography>
+                  <Typography variant="caption" sx={{ fontWeight: 800, color: '#b45309' }}>
+                    🛒 Tienda: ${storeSalesTotal.toLocaleString()}
+                  </Typography>
+                </Box>
               </Paper>
             </Grid>
 
@@ -2140,6 +2185,14 @@ export default function CashRegisterScreen() {
                   <Box sx={{ display: 'flex', justifyContent: 'space-between', fontWeight: 900 }}>
                     <span>TOTAL VENTAS DEL TURNO:</span>
                     <span>${totalTurnoSales.toLocaleString()}</span>
+                  </Box>
+                  <Box sx={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.75rem', pl: 1 }}>
+                    <span>  • Ventas Restaurante (Cocina):</span>
+                    <span>${restaurantSalesTotal.toLocaleString()}</span>
+                  </Box>
+                  <Box sx={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.75rem', pl: 1 }}>
+                    <span>  • Ventas Tienda / Despensa:</span>
+                    <span>${storeSalesTotal.toLocaleString()}</span>
                   </Box>
                   <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
                     <span>Total Propinas:</span>

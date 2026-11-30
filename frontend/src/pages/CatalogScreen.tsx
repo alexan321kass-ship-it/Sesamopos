@@ -33,7 +33,9 @@ import {
   InputAdornment,
   Stack,
   LinearProgress,
-  Alert
+  Alert,
+  ToggleButton,
+  ToggleButtonGroup
 } from '@mui/material';
 import {
   Add as AddIcon,
@@ -62,6 +64,7 @@ import { Product, Category, ModifierGroup, Recipe } from '../types';
 import { subscribeRealtimeEvents } from '../services/eventBus';
 import { useAuthStore } from '../store/authStore';
 import { optimizeImageFile } from '../utils/imageOptimizer';
+import { isStoreProduct } from '../utils/productUtils';
 
 const QUICK_TAG_SUGGESTIONS = [
   '⭐ Favorito',
@@ -94,6 +97,7 @@ export default function CatalogScreen() {
   // Filtros y Búsqueda
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategoryId, setSelectedCategoryId] = useState('ALL');
+  const [saleTypeFilter, setSaleTypeFilter] = useState<'ALL' | 'RESTAURANTE' | 'TIENDA'>('ALL');
   const [availabilityFilter, setAvailabilityFilter] = useState<'ALL' | 'AVAILABLE' | 'OUT_OF_STOCK'>('ALL');
   const [sortBy, setSortBy] = useState<'NAME_ASC' | 'PRICE_ASC' | 'PRICE_DESC' | 'MARGIN_DESC'>('NAME_ASC');
 
@@ -112,6 +116,7 @@ export default function CatalogScreen() {
     cost: 0,
     imageUrl: '',
     tags: [] as string[],
+    productType: 'RESTAURANTE' as 'RESTAURANTE' | 'TIENDA',
     calories: '',
     isAvailable: true,
     modifiers: [] as ModifierGroup[]
@@ -169,6 +174,8 @@ export default function CatalogScreen() {
   // Filtrado y ordenamiento de productos
   const filteredProducts = products.filter(p => {
     if (selectedCategoryId !== 'ALL' && p.categoryId !== selectedCategoryId) return false;
+    if (saleTypeFilter === 'RESTAURANTE' && isStoreProduct(p)) return false;
+    if (saleTypeFilter === 'TIENDA' && !isStoreProduct(p)) return false;
     if (availabilityFilter === 'AVAILABLE' && !p.isAvailable) return false;
     if (availabilityFilter === 'OUT_OF_STOCK' && p.isAvailable) return false;
     if (searchQuery.trim()) {
@@ -229,6 +236,7 @@ export default function CatalogScreen() {
         cost: product.cost || 0,
         imageUrl: product.imageUrl || '',
         tags: Array.isArray(product.tags) ? [...product.tags] : [],
+        productType: isStoreProduct(product) ? 'TIENDA' : 'RESTAURANTE',
         calories: product.calories || '',
         isAvailable: product.isAvailable ?? true,
         modifiers: Array.isArray(product.modifiers) ? JSON.parse(JSON.stringify(product.modifiers)) : []
@@ -244,6 +252,7 @@ export default function CatalogScreen() {
         cost: 8500,
         imageUrl: '',
         tags: ['⭐ Especial'],
+        productType: saleTypeFilter === 'TIENDA' ? 'TIENDA' : 'RESTAURANTE',
         calories: '550 kcal',
         isAvailable: true,
         modifiers: []
@@ -279,6 +288,10 @@ export default function CatalogScreen() {
       }
     }
 
+    const finalTags = productForm.productType === 'TIENDA'
+      ? Array.from(new Set([...productForm.tags.filter(t => t !== '🍽️ Restaurante'), '🛒 Tienda']))
+      : productForm.tags.filter(t => t !== '🛒 Tienda' && t !== 'Tienda');
+
     const payload = {
       sku: productForm.sku.trim() || `SES-${Date.now().toString().slice(-4)}`,
       name: productForm.name.trim(),
@@ -287,7 +300,8 @@ export default function CatalogScreen() {
       price: Math.max(0, Number(productForm.price) || 0),
       cost: Math.max(0, Number(productForm.cost) || 0),
       imageUrl: productForm.imageUrl.trim(),
-      tags: productForm.tags,
+      tags: finalTags,
+      productType: productForm.productType,
       calories: productForm.calories.trim(),
       isAvailable: productForm.isAvailable,
       isActive: true,
@@ -1056,8 +1070,57 @@ export default function CatalogScreen() {
               </Grid>
             </Grid>
 
+            {/* Filtro Canal de Venta: Todo / Restaurante / Tienda */}
+            <Box sx={{ display: 'flex', gap: 1, alignItems: 'center', mt: 1.5, pt: 1.2, borderTop: '1px dashed #e2e8f0', flexWrap: 'wrap' }}>
+              <Typography variant="caption" sx={{ fontWeight: 800, color: '#64748b', textTransform: 'uppercase', letterSpacing: 0.5, mr: 0.5 }}>
+                Canal:
+              </Typography>
+              <Chip
+                size="small"
+                label={`✨ Todos (${products.length})`}
+                onClick={() => setSaleTypeFilter('ALL')}
+                sx={{
+                  fontWeight: 800,
+                  fontSize: '0.76rem',
+                  borderRadius: '10px',
+                  cursor: 'pointer',
+                  bgcolor: saleTypeFilter === 'ALL' ? '#1e290b' : '#f8fafc',
+                  color: saleTypeFilter === 'ALL' ? '#ffffff' : '#475569',
+                  border: `1px solid ${saleTypeFilter === 'ALL' ? '#1e290b' : '#e2e8f0'}`
+                }}
+              />
+              <Chip
+                size="small"
+                label={`🍽️ Restaurante (${products.filter(p => !isStoreProduct(p)).length})`}
+                onClick={() => setSaleTypeFilter('RESTAURANTE')}
+                sx={{
+                  fontWeight: 800,
+                  fontSize: '0.76rem',
+                  borderRadius: '10px',
+                  cursor: 'pointer',
+                  bgcolor: saleTypeFilter === 'RESTAURANTE' ? '#166534' : '#f0fdf4',
+                  color: saleTypeFilter === 'RESTAURANTE' ? '#ffffff' : '#166534',
+                  border: `1px solid ${saleTypeFilter === 'RESTAURANTE' ? '#166534' : '#bbf7d0'}`
+                }}
+              />
+              <Chip
+                size="small"
+                label={`🛒 Tienda / Despensa (${products.filter(p => isStoreProduct(p)).length})`}
+                onClick={() => setSaleTypeFilter('TIENDA')}
+                sx={{
+                  fontWeight: 800,
+                  fontSize: '0.76rem',
+                  borderRadius: '10px',
+                  cursor: 'pointer',
+                  bgcolor: saleTypeFilter === 'TIENDA' ? '#b45309' : '#fffbeb',
+                  color: saleTypeFilter === 'TIENDA' ? '#ffffff' : '#b45309',
+                  border: `1px solid ${saleTypeFilter === 'TIENDA' ? '#b45309' : '#fde68a'}`
+                }}
+              />
+            </Box>
+
             {/* Chips de Categorías con Conteo Dinámico */}
-            <Box sx={{ display: 'flex', gap: 1, overflowX: 'auto', mt: 1.8, pt: 1.5, borderTop: '1px dashed #e2e8f0' }}>
+            <Box sx={{ display: 'flex', gap: 1, overflowX: 'auto', mt: 1.2, pt: 1, borderTop: '1px dashed #e2e8f0' }}>
               <Chip
                 label={`✨ Todos (${products.length})`}
                 onClick={() => setSelectedCategoryId('ALL')}
@@ -1281,6 +1344,19 @@ export default function CatalogScreen() {
                               size="small"
                               label={`🔥 ${product.calories}`}
                               sx={{ fontSize: '0.65rem', height: 22, fontWeight: 700, bgcolor: '#fef3c7', color: '#92400e' }}
+                            />
+                          )}
+                          {isStoreProduct(product) ? (
+                            <Chip
+                              size="small"
+                              label="🛒 Tienda"
+                              sx={{ fontSize: '0.65rem', height: 22, fontWeight: 800, bgcolor: '#fef3c7', color: '#b45309', border: '1px solid #fde68a' }}
+                            />
+                          ) : (
+                            <Chip
+                              size="small"
+                              label="🍽️ Cocina"
+                              sx={{ fontSize: '0.65rem', height: 22, fontWeight: 800, bgcolor: '#f0fdf4', color: '#166534', border: '1px solid #bbf7d0' }}
                             />
                           )}
                           {hasModifiers && (
@@ -1678,6 +1754,53 @@ export default function CatalogScreen() {
                     + Nueva
                   </Button>
                 </Box>
+              </Grid>
+
+              <Grid size={{ xs: 12 }}>
+                <Paper elevation={0} sx={{ p: 2, borderRadius: '14px', border: '1px solid #e2e8f0', bgcolor: '#f8fafc' }}>
+                  <Typography variant="subtitle2" sx={{ fontWeight: 800, color: '#1e290b', mb: 1 }}>
+                    Tipo de Producto / Canal de Venta:
+                  </Typography>
+                  <ToggleButtonGroup
+                    value={productForm.productType}
+                    exclusive
+                    onChange={(_, val) => {
+                      if (val) setProductForm({ ...productForm, productType: val });
+                    }}
+                    fullWidth
+                    size="small"
+                  >
+                    <ToggleButton
+                      value="RESTAURANTE"
+                      sx={{
+                        fontWeight: 800,
+                        borderRadius: '10px 0 0 10px',
+                        py: 1,
+                        bgcolor: productForm.productType === 'RESTAURANTE' ? '#166534 !important' : 'transparent',
+                        color: productForm.productType === 'RESTAURANTE' ? '#ffffff !important' : '#475569',
+                      }}
+                    >
+                      🍽️ Restaurante (Comida preparada • Pasa a Cocina)
+                    </ToggleButton>
+                    <ToggleButton
+                      value="TIENDA"
+                      sx={{
+                        fontWeight: 800,
+                        borderRadius: '0 10px 10px 0',
+                        py: 1,
+                        bgcolor: productForm.productType === 'TIENDA' ? '#b45309 !important' : 'transparent',
+                        color: productForm.productType === 'TIENDA' ? '#ffffff !important' : '#475569',
+                      }}
+                    >
+                      🛒 Tienda / Despensa (Producto empacado • Sin Cocina)
+                    </ToggleButton>
+                  </ToggleButtonGroup>
+                  <Typography variant="caption" sx={{ display: 'block', mt: 1, color: '#64748b' }}>
+                    {productForm.productType === 'TIENDA'
+                      ? '✓ Los pedidos de este producto no timbrarán en la cocina ni generarán comanda de preparación.'
+                      : '✓ Este platillo aparecerá en la pantalla de cocina para su preparación y entrega.'}
+                  </Typography>
+                </Paper>
               </Grid>
 
               <Grid size={{ xs: 12 }}>

@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { Order, OrderItem, OrderItemModifier, Product } from '../types';
+import { isStoreProduct } from '../utils/productUtils';
 
 export interface PosDeliveryInfo {
   customerName: string;
@@ -75,6 +76,7 @@ export const usePosStore = create<PosState>((set, get) => ({
   addItem: (product, quantity, modifiers, notes) => {
     const modifiersTotal = modifiers.reduce((sum, mod) => sum + mod.price, 0);
     const unitPrice = product.price + modifiersTotal;
+    const isStore = isStoreProduct(product);
     const newItem: OrderItem = {
       id: Date.now().toString(),
       productId: product.id,
@@ -84,7 +86,8 @@ export const usePosStore = create<PosState>((set, get) => ({
       totalPrice: unitPrice * quantity,
       modifiers,
       notes,
-      isDelivered: false, // Las adiciones nuevas entran pendientes de preparar
+      productType: isStore ? 'TIENDA' : 'RESTAURANTE',
+      isDelivered: isStore ? true : false, // Los productos de tienda están listos de inmediato
     };
     set((state) => ({ items: [...state.items, newItem] }));
   },
