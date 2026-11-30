@@ -4,15 +4,27 @@ export interface ProductLike {
   productType?: string;
   tags?: string[] | any;
   category?: { name?: string } | any;
+  categoryName?: string;
   categoryId?: string;
 }
 
 /**
  * Determina si un producto o item de comanda corresponde a la Tienda / Despensa (sin preparación en cocina).
  */
-export const isStoreProduct = (product?: ProductLike | null): boolean => {
+export const isStoreProduct = (product?: ProductLike | null, categoryName?: string): boolean => {
   if (!product) return false;
   if (product.productType === 'TIENDA') return true;
+  if (categoryName && (categoryName.toLowerCase().includes('tienda') || categoryName.toLowerCase().includes('despensa'))) {
+    return true;
+  }
+  if (typeof product.categoryName === 'string') {
+    const catLower = product.categoryName.toLowerCase();
+    if (catLower.includes('tienda') || catLower.includes('despensa') || catLower.includes('minimarket')) return true;
+  }
+  if (product.category && typeof product.category.name === 'string') {
+    const catLower = product.category.name.toLowerCase();
+    if (catLower.includes('tienda') || catLower.includes('despensa') || catLower.includes('minimarket')) return true;
+  }
   if (Array.isArray(product.tags)) {
     return product.tags.some(t => {
       if (typeof t !== 'string') return false;
