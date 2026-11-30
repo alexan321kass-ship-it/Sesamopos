@@ -57,7 +57,9 @@ import {
   FolderSpecial as CategoryIcon,
   Refresh as RefreshIcon,
   LocalFireDepartment as FireIcon,
-  MenuBook as MenuBookIcon
+  MenuBook as MenuBookIcon,
+  Storefront as StoreIcon,
+  Visibility as ViewIcon
 } from '@mui/icons-material';
 import { mockApi } from '../services/mockApi';
 import { Product, Category, ModifierGroup, Recipe } from '../types';
@@ -1524,68 +1526,224 @@ export default function CatalogScreen() {
             )}
           </Box>
 
-          <Grid container spacing={2}>
+          <Grid container spacing={2.5}>
             {categories.map((cat) => {
               const catProducts = products.filter(p => p.categoryId === cat.id);
+              const isStore = cat.name.toLowerCase().includes('tienda') || 
+                              cat.name.toLowerCase().includes('despensa') || 
+                              cat.name.toLowerCase().includes('minimarket');
+              const activeCount = catProducts.filter(p => p.isAvailable && p.isActive).length;
+              const prices = catProducts.map(p => p.price).filter(pr => pr > 0);
+              const minPrice = prices.length > 0 ? Math.min(...prices) : 0;
+              const maxPrice = prices.length > 0 ? Math.max(...prices) : 0;
+
               return (
                 <Grid size={{ xs: 12, sm: 6, md: 4 }} key={cat.id}>
                   <Paper
                     elevation={0}
                     sx={{
-                      p: 2.5,
-                      borderRadius: '18px',
-                      border: '1px solid #e2e8f0',
+                      p: 2.8,
+                      borderRadius: '24px',
+                      border: '1.5px solid #e2e8f0',
                       bgcolor: '#ffffff',
                       display: 'flex',
                       flexDirection: 'column',
                       justifyContent: 'space-between',
                       height: '100%',
-                      transition: 'all 0.2s ease',
-                      '&:hover': { borderColor: '#84cc16', boxShadow: '0 6px 18px rgba(0,0,0,0.05)' }
+                      position: 'relative',
+                      overflow: 'hidden',
+                      transition: 'all 0.25s cubic-bezier(0.4, 0, 0.2, 1)',
+                      '&:hover': {
+                        borderColor: isStore ? '#f59e0b' : '#84cc16',
+                        transform: 'translateY(-3px)',
+                        boxShadow: isStore 
+                          ? '0 16px 32px -12px rgba(245, 158, 11, 0.2)' 
+                          : '0 16px 32px -12px rgba(30, 41, 11, 0.15)'
+                      }
                     }}
                   >
+                    {/* Línea de acento superior */}
+                    <Box
+                      sx={{
+                        position: 'absolute',
+                        top: 0,
+                        left: 0,
+                        right: 0,
+                        height: '5px',
+                        background: isStore 
+                          ? 'linear-gradient(90deg, #f59e0b 0%, #fbbf24 100%)' 
+                          : 'linear-gradient(90deg, #1e290b 0%, #84cc16 100%)'
+                      }}
+                    />
+
                     <Box>
-                      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', mb: 1 }}>
-                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                          <Box sx={{ width: 36, height: 36, borderRadius: '10px', bgcolor: 'rgba(132, 204, 22, 0.15)', color: '#4d7c0f', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                            <CategoryIcon sx={{ fontSize: 20 }} />
+                      {/* Cabecera: Icono + Nombre + Conteo */}
+                      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', mb: 1.5 }}>
+                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
+                          <Box
+                            sx={{
+                              width: 44,
+                              height: 44,
+                              borderRadius: '14px',
+                              bgcolor: isStore ? 'rgba(245, 158, 11, 0.12)' : 'rgba(132, 204, 22, 0.15)',
+                              color: isStore ? '#b45309' : '#1e290b',
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              boxShadow: 'inset 0 1px 2px rgba(0,0,0,0.06)'
+                            }}
+                          >
+                            {isStore ? <StoreIcon sx={{ fontSize: 24, color: '#d97706' }} /> : <CategoryIcon sx={{ fontSize: 24, color: '#4d7c0f' }} />}
                           </Box>
-                          <Typography variant="subtitle1" sx={{ fontWeight: 900, color: '#1e290b' }}>
-                            {cat.name}
-                          </Typography>
+                          <Box>
+                            <Typography variant="subtitle1" sx={{ fontWeight: 900, color: '#0f172a', fontSize: '1.05rem', lineHeight: 1.2 }}>
+                              {cat.name}
+                            </Typography>
+                            <Typography variant="caption" sx={{ color: isStore ? '#b45309' : '#64748b', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: 0.5 }}>
+                              {isStore ? '🛒 Tienda & Despensa' : '🍽️ Menú Gastronómico'}
+                            </Typography>
+                          </Box>
                         </Box>
+
                         <Chip
-                          label={`${catProducts.length} platos`}
+                          label={catProducts.length === 1 ? '1 plato' : `${catProducts.length} platos`}
                           size="small"
-                          sx={{ fontWeight: 800, bgcolor: '#f8fafc', color: '#475569', borderRadius: '8px' }}
+                          sx={{
+                            fontWeight: 800,
+                            fontSize: '0.75rem',
+                            bgcolor: catProducts.length > 0 ? (isStore ? '#fef3c7' : '#ecfdf5') : '#f8fafc',
+                            color: catProducts.length > 0 ? (isStore ? '#92400e' : '#047857') : '#94a3b8',
+                            border: `1px solid ${catProducts.length > 0 ? (isStore ? '#fde68a' : '#a7f3d0') : '#e2e8f0'}`,
+                            borderRadius: '10px'
+                          }}
                         />
                       </Box>
-                      <Typography variant="body2" color="text.secondary" sx={{ minHeight: 40, fontSize: '0.82rem', mb: 2 }}>
-                        {cat.description || 'Sin descripción detallada para esta sección gastronómica.'}
+
+                      {/* Descripción */}
+                      <Typography
+                        variant="body2"
+                        sx={{
+                          color: '#64748b',
+                          fontSize: '0.84rem',
+                          minHeight: 38,
+                          lineHeight: 1.45,
+                          display: '-webkit-box',
+                          WebkitLineClamp: 2,
+                          WebkitBoxOrient: 'vertical',
+                          overflow: 'hidden',
+                          mb: 2
+                        }}
+                      >
+                        {cat.description?.trim() || 'Sin descripción detallada para esta sección del menú.'}
                       </Typography>
+
+                      {/* Resumen dinámico de platillos / precios */}
+                      {catProducts.length > 0 ? (
+                        <Box sx={{ p: 1.2, mb: 2, bgcolor: '#f8fafc', borderRadius: '12px', border: '1px solid #f1f5f9', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                            <Box sx={{ display: 'flex', ml: 0.5 }}>
+                              {catProducts.slice(0, 3).map((prod, idx) => (
+                                <Avatar
+                                  key={prod.id || idx}
+                                  src={prod.imageUrl}
+                                  alt={prod.name}
+                                  sx={{
+                                    width: 26,
+                                    height: 26,
+                                    ml: idx > 0 ? -1 : 0,
+                                    border: '2px solid #ffffff',
+                                    bgcolor: isStore ? '#fef3c7' : '#dcfce7',
+                                    color: isStore ? '#b45309' : '#15803d',
+                                    fontSize: '0.7rem',
+                                    fontWeight: 800
+                                  }}
+                                >
+                                  {prod.name.charAt(0)}
+                                </Avatar>
+                              ))}
+                            </Box>
+                            <Typography variant="caption" sx={{ fontWeight: 700, color: '#475569' }}>
+                              {catProducts.length > 3 ? `+${catProducts.length - 3} más` : `${activeCount} activos`}
+                            </Typography>
+                          </Box>
+                          <Typography variant="caption" sx={{ fontWeight: 800, color: '#0f172a' }}>
+                            {minPrice === maxPrice
+                              ? `$${minPrice.toLocaleString('es-CO')}`
+                              : `$${minPrice.toLocaleString('es-CO')} - $${maxPrice.toLocaleString('es-CO')}`}
+                          </Typography>
+                        </Box>
+                      ) : (
+                        <Box sx={{ p: 1.2, mb: 2, bgcolor: '#fafafa', borderRadius: '12px', border: '1px dashed #e2e8f0', textAlign: 'center' }}>
+                          <Typography variant="caption" sx={{ color: '#94a3b8', fontWeight: 600 }}>
+                            Aún no hay productos asignados a esta sección
+                          </Typography>
+                        </Box>
+                      )}
                     </Box>
 
-                    {canManageCatalog && (
-                      <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 1, pt: 1.5, borderTop: '1px dashed #e2e8f0' }}>
-                        <Button
-                          size="small"
-                          startIcon={<EditIcon sx={{ fontSize: 15 }} />}
-                          onClick={() => handleOpenCategoryDialog(cat)}
-                          sx={{ fontWeight: 800, borderRadius: '8px', color: '#334155' }}
-                        >
-                          Editar
-                        </Button>
-                        <Button
-                          size="small"
-                          color="error"
-                          startIcon={<DeleteIcon sx={{ fontSize: 15 }} />}
-                          onClick={() => handleDeleteCategory(cat.id, cat.name)}
-                          sx={{ fontWeight: 800, borderRadius: '8px' }}
-                        >
-                          Eliminar
-                        </Button>
-                      </Box>
-                    )}
+                    {/* Acciones */}
+                    <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', pt: 1.5, borderTop: '1px solid #f1f5f9' }}>
+                      <Button
+                        size="small"
+                        startIcon={<ViewIcon sx={{ fontSize: 16 }} />}
+                        onClick={() => {
+                          setSelectedCategoryId(cat.id);
+                          setTabIndex(0);
+                        }}
+                        sx={{
+                          fontWeight: 800,
+                          fontSize: '0.76rem',
+                          borderRadius: '10px',
+                          color: '#475569',
+                          textTransform: 'none',
+                          px: 1.2,
+                          '&:hover': { bgcolor: '#f1f5f9', color: '#0f172a' }
+                        }}
+                      >
+                        Ver platos
+                      </Button>
+
+                      {canManageCatalog && (
+                        <Box sx={{ display: 'flex', gap: 0.8 }}>
+                          <Button
+                            size="small"
+                            startIcon={<EditIcon sx={{ fontSize: 15 }} />}
+                            onClick={() => handleOpenCategoryDialog(cat)}
+                            sx={{
+                              fontWeight: 800,
+                              fontSize: '0.76rem',
+                              borderRadius: '10px',
+                              bgcolor: '#f8fafc',
+                              border: '1px solid #e2e8f0',
+                              color: '#334155',
+                              textTransform: 'none',
+                              px: 1.2,
+                              '&:hover': { bgcolor: '#f1f5f9', borderColor: '#cbd5e1' }
+                            }}
+                          >
+                            Editar
+                          </Button>
+                          <Button
+                            size="small"
+                            startIcon={<DeleteIcon sx={{ fontSize: 15 }} />}
+                            onClick={() => handleDeleteCategory(cat.id, cat.name)}
+                            sx={{
+                              fontWeight: 800,
+                              fontSize: '0.76rem',
+                              borderRadius: '10px',
+                              bgcolor: '#fef2f2',
+                              border: '1px solid #fee2e2',
+                              color: '#ef4444',
+                              textTransform: 'none',
+                              px: 1.2,
+                              '&:hover': { bgcolor: '#fee2e2', borderColor: '#fca5a5' }
+                            }}
+                          >
+                            Eliminar
+                          </Button>
+                        </Box>
+                      )}
+                    </Box>
                   </Paper>
                 </Grid>
               );
