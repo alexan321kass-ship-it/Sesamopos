@@ -263,7 +263,7 @@ export default function CatalogScreen() {
   const handleSaveProduct = async () => {
     if (!canManageCatalog) return;
     if (!productForm.name.trim()) {
-      alert('Por favor diligencia el nombre del platillo.');
+      alert('Por favor diligencia el nombre del plato o producto.');
       return;
     }
 
@@ -652,7 +652,7 @@ export default function CatalogScreen() {
                   '&:hover': { bgcolor: '#4d7c0f', boxShadow: '0 6px 18px rgba(101, 163, 13, 0.45)' },
                 }}
               >
-                Nuevo Platillo
+                Nuevo Plato o Producto
               </Button>
             </>
           )}
@@ -1767,7 +1767,7 @@ export default function CatalogScreen() {
             </Box>
             <Box>
               <Typography variant="h6" sx={{ fontWeight: 900, color: '#1e290b' }}>
-                {editingProduct ? `Editar Platillo: ${editingProduct.name}` : 'Crear Nuevo Platillo en Menú'}
+                {editingProduct ? `Editar Plato o Producto: ${editingProduct.name}` : 'Nuevo Plato o Producto'}
               </Typography>
               <Typography variant="caption" sx={{ color: '#64748b', fontWeight: 600 }}>
                 Configuración gastronómica, precios, recetas, fotos y extras
@@ -1915,7 +1915,7 @@ export default function CatalogScreen() {
                 <TextField
                   fullWidth
                   required
-                  label="Nombre del Platillo o Bebida"
+                  label="Nombre del Plato o Producto"
                   placeholder="Ej. Hamburguesa Artesanal Sésamo Trufada"
                   value={productForm.name}
                   onChange={e => setProductForm({ ...productForm, name: e.target.value })}
@@ -2287,7 +2287,7 @@ export default function CatalogScreen() {
               '&:hover': { bgcolor: '#2d3e11' }
             }}
           >
-            {editingProduct ? 'Guardar Cambios' : 'Crear Platillo'}
+            {editingProduct ? 'Guardar Cambios' : 'Crear Plato o Producto'}
           </Button>
         </DialogActions>
       </Dialog>
