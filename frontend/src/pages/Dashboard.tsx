@@ -13,7 +13,6 @@ import {
   Divider,
   Tab,
   Tabs,
-  Avatar,
   Tooltip,
 } from '@mui/material';
 import {
@@ -710,7 +709,7 @@ export default function Dashboard() {
               }}
             >
               <Typography component="span" sx={{ fontWeight: 700, color: '#84cc16', fontSize: 'inherit' }}>
-                Centro de Mando Gastronómico 360°
+                Panel de Control Operativo
               </Typography>
               <Box component="span" sx={{ color: '#64748b' }}>•</Box>
               <Typography component="span" sx={{ textTransform: 'capitalize', fontSize: 'inherit' }}>
@@ -718,7 +717,7 @@ export default function Dashboard() {
               </Typography>
               <Box component="span" sx={{ color: '#64748b' }}>•</Box>
               <Typography component="span" sx={{ fontWeight: 600, color: '#e2e8f0', fontSize: 'inherit' }}>
-                {tables?.length ?? 0} Mesas en Salón • {kpis.staffOnDuty} Colaboradores en Turno
+                {tables?.length ?? 0} Mesas en Salón • {kpis.staffOnDuty} {kpis.staffOnDuty === 1 ? 'Colaborador' : 'Colaboradores'} en Turno
               </Typography>
             </Box>
           </Box>
@@ -726,55 +725,62 @@ export default function Dashboard() {
       </Paper>
 
       {/* 2. EXECUTIVE 6-KPI RIBBON */}
-      <Grid container spacing={2.5} sx={{ mb: 3.5 }}>
+      <Grid container spacing={2} sx={{ mb: 3.5 }}>
         {/* Total Sales with Goal Progress */}
         <Grid size={{ xs: 12, sm: 6, md: 4, lg: 2 }}>
           <Card
             elevation={0}
             sx={{
-              p: 2.5,
-              borderRadius: 3.5,
-              border: '1px solid #e2e8f0',
+              p: 2.2,
+              borderRadius: '20px',
+              border: '1.5px solid #e2e8f0',
               bgcolor: '#ffffff',
               height: '100%',
               display: 'flex',
               flexDirection: 'column',
               justifyContent: 'space-between',
-              transition: 'transform 0.15s ease',
-              '&:hover': { transform: 'translateY(-2px)', borderColor: '#84cc16' },
+              position: 'relative',
+              overflow: 'hidden',
+              transition: 'all 0.25s cubic-bezier(0.4, 0, 0.2, 1)',
+              '&:hover': {
+                transform: 'translateY(-3px)',
+                borderColor: '#84cc16',
+                boxShadow: '0 12px 24px -8px rgba(101, 163, 13, 0.16)'
+              },
             }}
           >
+            <Box sx={{ position: 'absolute', top: 0, left: 0, right: 0, height: '4px', background: 'linear-gradient(90deg, #1e290b 0%, #84cc16 100%)' }} />
             <Box>
               <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 1 }}>
-                <Typography variant="caption" sx={{ fontWeight: 800, color: '#64748b', textTransform: 'uppercase', letterSpacing: 0.5, fontSize: '0.8rem' }}>
-                  {isShiftOpen ? 'Ventas del Turno' : 'Ventas de Hoy'}
+                <Typography variant="caption" sx={{ fontWeight: 800, color: '#64748b', textTransform: 'uppercase', letterSpacing: 0.5, fontSize: '0.74rem' }}>
+                  {isShiftOpen ? 'Ventas Turno' : 'Ventas Hoy'}
                 </Typography>
-                <Avatar sx={{ width: 32, height: 32, bgcolor: '#ecfccb', color: '#65a30d' }}>
-                  <MoneyIcon sx={{ fontSize: 20 }} />
-                </Avatar>
+                <Box sx={{ width: 32, height: 32, borderRadius: '10px', bgcolor: '#ecfccb', color: '#4d7c0f', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                  <MoneyIcon sx={{ fontSize: 18 }} />
+                </Box>
               </Box>
-              <Typography variant="h5" sx={{ fontWeight: 900, color: '#1e290b', lineHeight: 1.1, fontSize: '1.45rem' }}>
+              <Typography variant="h5" sx={{ fontWeight: 900, color: '#0f172a', lineHeight: 1.1, fontSize: '1.45rem', mb: 0.5 }}>
                 ${kpis.totalSales.toLocaleString()}
               </Typography>
-              <Typography variant="caption" sx={{ color: '#64748b', display: 'block', mt: 0.5, fontSize: '0.78rem' }}>
+              <Typography variant="caption" sx={{ color: '#64748b', display: 'block', fontSize: '0.74rem', lineHeight: 1.3 }}>
                 {isShiftOpen
                   ? `Base: $${kpis.initialFloat.toLocaleString()} • Gaveta: $${kpis.expectedCashInDrawer.toLocaleString()}`
-                  : `Meta diaria: $${(kpis.dailyGoal / 1000000).toFixed(1)}M COP`}
+                  : `Meta: $${(kpis.dailyGoal / 1000000).toFixed(1)}M COP`}
               </Typography>
             </Box>
 
             <Box sx={{ mt: 2 }}>
-              <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 0.8 }}>
-                <Typography variant="caption" sx={{ fontWeight: 800, color: '#65a30d', fontSize: '0.78rem' }}>
-                  {kpis.goalPercentage}% cumplido {kpis.pendingVolume > 0 ? `(+$${kpis.pendingVolume.toLocaleString()} en mesas)` : ''}
+              <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 0.6, alignItems: 'center' }}>
+                <Typography variant="caption" sx={{ fontWeight: 800, color: '#4d7c0f', fontSize: '0.74rem' }}>
+                  {kpis.goalPercentage}% cumplido
                 </Typography>
-                <TrendingUpIcon sx={{ fontSize: 16, color: '#65a30d' }} />
+                <TrendingUpIcon sx={{ fontSize: 15, color: '#4d7c0f' }} />
               </Box>
               <LinearProgress
                 variant="determinate"
-                value={kpis.goalPercentage}
+                value={Math.min(kpis.goalPercentage, 100)}
                 sx={{
-                  height: 7,
+                  height: 6,
                   borderRadius: 3,
                   bgcolor: '#f1f5f9',
                   '& .MuiLinearProgress-bar': { bgcolor: '#84cc16', borderRadius: 3 },
@@ -789,45 +795,54 @@ export default function Dashboard() {
           <Card
             elevation={0}
             sx={{
-              p: 2.5,
-              borderRadius: 3.5,
-              border: '1px solid #e2e8f0',
+              p: 2.2,
+              borderRadius: '20px',
+              border: '1.5px solid #e2e8f0',
               bgcolor: '#ffffff',
               height: '100%',
               display: 'flex',
               flexDirection: 'column',
               justifyContent: 'space-between',
-              transition: 'transform 0.15s ease',
-              '&:hover': { transform: 'translateY(-2px)' },
+              position: 'relative',
+              overflow: 'hidden',
+              transition: 'all 0.25s cubic-bezier(0.4, 0, 0.2, 1)',
+              '&:hover': {
+                transform: 'translateY(-3px)',
+                borderColor: '#f59e0b',
+                boxShadow: '0 12px 24px -8px rgba(245, 158, 11, 0.16)'
+              },
             }}
           >
+            <Box sx={{ position: 'absolute', top: 0, left: 0, right: 0, height: '4px', background: 'linear-gradient(90deg, #f59e0b 0%, #fbbf24 100%)' }} />
             <Box>
               <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 1 }}>
-                <Typography variant="caption" sx={{ fontWeight: 800, color: '#64748b', textTransform: 'uppercase', letterSpacing: 0.5, fontSize: '0.8rem' }}>
+                <Typography variant="caption" sx={{ fontWeight: 800, color: '#64748b', textTransform: 'uppercase', letterSpacing: 0.5, fontSize: '0.74rem' }}>
                   Food Cost %
                 </Typography>
-                <Avatar sx={{ width: 32, height: 32, bgcolor: '#fef3c7', color: '#b45309' }}>
-                  <PieIcon sx={{ fontSize: 20 }} />
-                </Avatar>
+                <Box sx={{ width: 32, height: 32, borderRadius: '10px', bgcolor: '#fef3c7', color: '#b45309', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                  <PieIcon sx={{ fontSize: 18 }} />
+                </Box>
               </Box>
-              <Typography variant="h5" sx={{ fontWeight: 900, color: kpis.foodCostPercentage > 35 ? '#b91c1c' : '#15803d', lineHeight: 1.1, fontSize: '1.45rem' }}>
+              <Typography variant="h5" sx={{ fontWeight: 900, color: kpis.foodCostPercentage > 35 ? '#dc2626' : '#059669', lineHeight: 1.1, fontSize: '1.45rem', mb: 0.5 }}>
                 {kpis.foodCostPercentage}%
               </Typography>
-              <Typography variant="caption" sx={{ color: '#64748b', display: 'block', mt: 0.5, fontSize: '0.78rem' }}>
+              <Typography variant="caption" sx={{ color: '#64748b', display: 'block', fontSize: '0.74rem', lineHeight: 1.3 }}>
                 Costo insumos: ${Math.round(kpis.totalTheoreticalCost).toLocaleString()}
               </Typography>
             </Box>
 
             <Box sx={{ mt: 2 }}>
               <Chip
-                label={kpis.foodCostPercentage <= 33 ? '🟢 Rango Saludable (<35%)' : '🟡 Vigilar Mermas'}
+                label={kpis.foodCostPercentage <= 33 ? '🟢 Rango Óptimo' : '🟡 Vigilar Mermas'}
                 size="small"
                 sx={{
                   height: 24,
-                  fontSize: '0.75rem',
+                  fontSize: '0.72rem',
                   fontWeight: 800,
-                  bgcolor: kpis.foodCostPercentage <= 33 ? '#dcfce7' : '#fef3c7',
-                  color: kpis.foodCostPercentage <= 33 ? '#166534' : '#92400e',
+                  bgcolor: kpis.foodCostPercentage <= 33 ? '#ecfdf5' : '#fef3c7',
+                  color: kpis.foodCostPercentage <= 33 ? '#047857' : '#92400e',
+                  border: `1px solid ${kpis.foodCostPercentage <= 33 ? '#a7f3d0' : '#fde68a'}`,
+                  borderRadius: '8px',
                   width: '100%',
                 }}
               />
@@ -840,45 +855,54 @@ export default function Dashboard() {
           <Card
             elevation={0}
             sx={{
-              p: 2.5,
-              borderRadius: 3.5,
-              border: '1px solid #e2e8f0',
+              p: 2.2,
+              borderRadius: '20px',
+              border: '1.5px solid #e2e8f0',
               bgcolor: '#ffffff',
               height: '100%',
               display: 'flex',
               flexDirection: 'column',
               justifyContent: 'space-between',
-              transition: 'transform 0.15s ease',
-              '&:hover': { transform: 'translateY(-2px)' },
+              position: 'relative',
+              overflow: 'hidden',
+              transition: 'all 0.25s cubic-bezier(0.4, 0, 0.2, 1)',
+              '&:hover': {
+                transform: 'translateY(-3px)',
+                borderColor: '#10b981',
+                boxShadow: '0 12px 24px -8px rgba(16, 185, 129, 0.16)'
+              },
             }}
           >
+            <Box sx={{ position: 'absolute', top: 0, left: 0, right: 0, height: '4px', background: 'linear-gradient(90deg, #10b981 0%, #34d399 100%)' }} />
             <Box>
               <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 1 }}>
-                <Typography variant="caption" sx={{ fontWeight: 800, color: '#64748b', textTransform: 'uppercase', letterSpacing: 0.5, fontSize: '0.8rem' }}>
+                <Typography variant="caption" sx={{ fontWeight: 800, color: '#64748b', textTransform: 'uppercase', letterSpacing: 0.5, fontSize: '0.74rem' }}>
                   Margen Bruto
                 </Typography>
-                <Avatar sx={{ width: 32, height: 32, bgcolor: '#f0fdf4', color: '#16a34a' }}>
-                  <TrendingUpIcon sx={{ fontSize: 20 }} />
-                </Avatar>
+                <Box sx={{ width: 32, height: 32, borderRadius: '10px', bgcolor: '#ecfdf5', color: '#059669', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                  <TrendingUpIcon sx={{ fontSize: 18 }} />
+                </Box>
               </Box>
-              <Typography variant="h5" sx={{ fontWeight: 900, color: '#15803d', lineHeight: 1.1, fontSize: '1.45rem' }}>
+              <Typography variant="h5" sx={{ fontWeight: 900, color: '#059669', lineHeight: 1.1, fontSize: '1.45rem', mb: 0.5 }}>
                 ${Math.round(kpis.grossMargin).toLocaleString()}
               </Typography>
-              <Typography variant="caption" sx={{ color: '#64748b', display: 'block', mt: 0.5, fontSize: '0.78rem' }}>
+              <Typography variant="caption" sx={{ color: '#64748b', display: 'block', fontSize: '0.74rem', lineHeight: 1.3 }}>
                 {kpis.grossMarginPercentage}% sobre ventas
               </Typography>
             </Box>
 
             <Box sx={{ mt: 2 }}>
               <Chip
-                label="Excelente Rentabilidad"
+                label={kpis.grossMarginPercentage >= 65 ? 'Alta Rentabilidad' : 'Margen Estable'}
                 size="small"
                 sx={{
                   height: 24,
-                  fontSize: '0.75rem',
+                  fontSize: '0.72rem',
                   fontWeight: 800,
-                  bgcolor: '#ecfccb',
-                  color: '#3f6212',
+                  bgcolor: '#ecfdf5',
+                  color: '#047857',
+                  border: '1px solid #a7f3d0',
+                  borderRadius: '8px',
                   width: '100%',
                 }}
               />
@@ -891,40 +915,47 @@ export default function Dashboard() {
           <Card
             elevation={0}
             sx={{
-              p: 2.5,
-              borderRadius: 3.5,
-              border: '1px solid #e2e8f0',
+              p: 2.2,
+              borderRadius: '20px',
+              border: '1.5px solid #e2e8f0',
               bgcolor: '#ffffff',
               height: '100%',
               display: 'flex',
               flexDirection: 'column',
               justifyContent: 'space-between',
-              transition: 'transform 0.15s ease',
-              '&:hover': { transform: 'translateY(-2px)' },
+              position: 'relative',
+              overflow: 'hidden',
+              transition: 'all 0.25s cubic-bezier(0.4, 0, 0.2, 1)',
+              '&:hover': {
+                transform: 'translateY(-3px)',
+                borderColor: '#0284c7',
+                boxShadow: '0 12px 24px -8px rgba(2, 132, 199, 0.16)'
+              },
             }}
           >
+            <Box sx={{ position: 'absolute', top: 0, left: 0, right: 0, height: '4px', background: 'linear-gradient(90deg, #0284c7 0%, #38bdf8 100%)' }} />
             <Box>
               <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 1 }}>
-                <Typography variant="caption" sx={{ fontWeight: 800, color: '#64748b', textTransform: 'uppercase', letterSpacing: 0.5, fontSize: '0.8rem' }}>
+                <Typography variant="caption" sx={{ fontWeight: 800, color: '#64748b', textTransform: 'uppercase', letterSpacing: 0.5, fontSize: '0.74rem' }}>
                   Ticket Promedio
                 </Typography>
-                <Avatar sx={{ width: 32, height: 32, bgcolor: '#e0f2fe', color: '#0284c7' }}>
-                  <ReceiptIcon sx={{ fontSize: 20 }} />
-                </Avatar>
+                <Box sx={{ width: 32, height: 32, borderRadius: '10px', bgcolor: '#f0f9ff', color: '#0284c7', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                  <ReceiptIcon sx={{ fontSize: 18 }} />
+                </Box>
               </Box>
-              <Typography variant="h5" sx={{ fontWeight: 900, color: '#0284c7', lineHeight: 1.1, fontSize: '1.45rem' }}>
+              <Typography variant="h5" sx={{ fontWeight: 900, color: '#0284c7', lineHeight: 1.1, fontSize: '1.45rem', mb: 0.5 }}>
                 ${kpis.avgTicket.toLocaleString()}
               </Typography>
-              <Typography variant="caption" sx={{ color: '#64748b', display: 'block', mt: 0.5, fontSize: '0.78rem' }}>
+              <Typography variant="caption" sx={{ color: '#64748b', display: 'block', fontSize: '0.74rem', lineHeight: 1.3 }}>
                 {kpis.totalOrdersCount} comandas hoy
               </Typography>
             </Box>
 
-            <Box sx={{ mt: 2, display: 'flex', justifyContent: 'space-between', alignItems: 'center', bgcolor: '#f8fafc', p: 0.8, borderRadius: 2 }}>
-              <Typography variant="caption" sx={{ fontSize: '0.75rem', fontWeight: 700, color: '#475569' }}>
+            <Box sx={{ mt: 2, display: 'flex', justifyContent: 'space-between', alignItems: 'center', bgcolor: '#f8fafc', px: 1, py: 0.5, borderRadius: '8px', border: '1px solid #f1f5f9' }}>
+              <Typography variant="caption" sx={{ fontSize: '0.72rem', fontWeight: 700, color: '#475569' }}>
                 🍽️ ${kpis.avgSalonTicket.toLocaleString()}
               </Typography>
-              <Typography variant="caption" sx={{ fontSize: '0.75rem', fontWeight: 700, color: '#7c3aed' }}>
+              <Typography variant="caption" sx={{ fontSize: '0.72rem', fontWeight: 700, color: '#7c3aed' }}>
                 🛵 ${kpis.avgDeliveryTicket.toLocaleString()}
               </Typography>
             </Box>
@@ -936,44 +967,56 @@ export default function Dashboard() {
           <Card
             elevation={0}
             sx={{
-              p: 2.5,
-              borderRadius: 3.5,
-              border: '1px solid #e2e8f0',
+              p: 2.2,
+              borderRadius: '20px',
+              border: '1.5px solid #e2e8f0',
               bgcolor: '#ffffff',
               height: '100%',
               display: 'flex',
               flexDirection: 'column',
               justifyContent: 'space-between',
-              transition: 'transform 0.15s ease',
-              '&:hover': { transform: 'translateY(-2px)' },
+              position: 'relative',
+              overflow: 'hidden',
+              transition: 'all 0.25s cubic-bezier(0.4, 0, 0.2, 1)',
+              '&:hover': {
+                transform: 'translateY(-3px)',
+                borderColor: '#8b5cf6',
+                boxShadow: '0 12px 24px -8px rgba(139, 92, 246, 0.16)'
+              },
             }}
           >
+            <Box sx={{ position: 'absolute', top: 0, left: 0, right: 0, height: '4px', background: 'linear-gradient(90deg, #8b5cf6 0%, #a78bfa 100%)' }} />
             <Box>
               <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 1 }}>
-                <Typography variant="caption" sx={{ fontWeight: 800, color: '#64748b', textTransform: 'uppercase', letterSpacing: 0.5, fontSize: '0.8rem' }}>
+                <Typography variant="caption" sx={{ fontWeight: 800, color: '#64748b', textTransform: 'uppercase', letterSpacing: 0.5, fontSize: '0.74rem' }}>
                   Ocupación Salón
                 </Typography>
-                <Avatar sx={{ width: 32, height: 32, bgcolor: '#faf5ff', color: '#9333ea' }}>
-                  <TableIcon sx={{ fontSize: 20 }} />
-                </Avatar>
+                <Box sx={{ width: 32, height: 32, borderRadius: '10px', bgcolor: '#f5f3ff', color: '#7c3aed', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                  <TableIcon sx={{ fontSize: 18 }} />
+                </Box>
               </Box>
-              <Typography variant="h5" sx={{ fontWeight: 900, color: '#9333ea', lineHeight: 1.1, fontSize: '1.45rem' }}>
+              <Typography variant="h5" sx={{ fontWeight: 900, color: '#7c3aed', lineHeight: 1.1, fontSize: '1.45rem', mb: 0.5 }}>
                 {kpis.occupancyRate}%
               </Typography>
-              <Typography variant="caption" sx={{ color: '#64748b', display: 'block', mt: 0.5, fontSize: '0.78rem' }}>
+              <Typography variant="caption" sx={{ color: '#64748b', display: 'block', fontSize: '0.74rem', lineHeight: 1.3 }}>
                 {kpis.occupiedTables} de {tables.length} mesas ocupadas
               </Typography>
             </Box>
 
             <Box sx={{ mt: 2 }}>
+              <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 0.6, alignItems: 'center' }}>
+                <Typography variant="caption" sx={{ fontWeight: 800, color: '#7c3aed', fontSize: '0.74rem' }}>
+                  {kpis.occupancyRate > 0 ? `${kpis.occupiedTables} ocupadas` : 'Salón disponible'}
+                </Typography>
+              </Box>
               <LinearProgress
                 variant="determinate"
                 value={kpis.occupancyRate}
                 sx={{
-                  height: 7,
+                  height: 6,
                   borderRadius: 3,
                   bgcolor: '#f1f5f9',
-                  '& .MuiLinearProgress-bar': { bgcolor: '#9333ea', borderRadius: 3 },
+                  '& .MuiLinearProgress-bar': { bgcolor: '#8b5cf6', borderRadius: 3 },
                 }}
               />
             </Box>
@@ -989,46 +1032,105 @@ export default function Dashboard() {
               else if (kpis.delayedOrdersCount > 0) setOperationsTab(1);
             }}
             sx={{
-              p: 2,
-              borderRadius: 3,
+              p: 2.2,
+              borderRadius: '20px',
               border: `1.5px solid ${kpis.criticalStockCount > 0 || kpis.delayedOrdersCount > 0 ? '#fca5a5' : '#e2e8f0'}`,
-              bgcolor: kpis.criticalStockCount > 0 || kpis.delayedOrdersCount > 0 ? '#fef2f2' : '#ffffff',
+              bgcolor: kpis.criticalStockCount > 0 || kpis.delayedOrdersCount > 0 ? '#fffbfb' : '#ffffff',
               cursor: 'pointer',
               height: '100%',
               display: 'flex',
               flexDirection: 'column',
               justifyContent: 'space-between',
-              transition: 'transform 0.15s ease',
-              '&:hover': { transform: 'translateY(-2px)' },
+              position: 'relative',
+              overflow: 'hidden',
+              transition: 'all 0.25s cubic-bezier(0.4, 0, 0.2, 1)',
+              '&:hover': {
+                transform: 'translateY(-3px)',
+                borderColor: kpis.criticalStockCount > 0 || kpis.delayedOrdersCount > 0 ? '#ef4444' : '#10b981',
+                boxShadow: kpis.criticalStockCount > 0 || kpis.delayedOrdersCount > 0
+                  ? '0 12px 24px -8px rgba(239, 68, 68, 0.16)'
+                  : '0 12px 24px -8px rgba(16, 185, 129, 0.16)'
+              },
             }}
           >
+            <Box
+              sx={{
+                position: 'absolute',
+                top: 0,
+                left: 0,
+                right: 0,
+                height: '4px',
+                background: kpis.criticalStockCount > 0 || kpis.delayedOrdersCount > 0
+                  ? 'linear-gradient(90deg, #ef4444 0%, #f87171 100%)'
+                  : 'linear-gradient(90deg, #10b981 0%, #34d399 100%)'
+              }}
+            />
             <Box>
-              <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 0.8 }}>
-                <Typography variant="caption" sx={{ fontWeight: 800, color: '#b91c1c', textTransform: 'uppercase', letterSpacing: 0.5 }}>
+              <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 1 }}>
+                <Typography
+                  variant="caption"
+                  sx={{
+                    fontWeight: 800,
+                    color: kpis.criticalStockCount > 0 || kpis.delayedOrdersCount > 0 ? '#b91c1c' : '#64748b',
+                    textTransform: 'uppercase',
+                    letterSpacing: 0.5,
+                    fontSize: '0.74rem'
+                  }}
+                >
                   Radar Alertas
                 </Typography>
-                <Avatar sx={{ width: 28, height: 28, bgcolor: '#fee2e2', color: '#dc2626' }}>
+                <Box
+                  sx={{
+                    width: 32,
+                    height: 32,
+                    borderRadius: '10px',
+                    bgcolor: kpis.criticalStockCount > 0 || kpis.delayedOrdersCount > 0 ? '#fee2e2' : '#ecfdf5',
+                    color: kpis.criticalStockCount > 0 || kpis.delayedOrdersCount > 0 ? '#dc2626' : '#059669',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center'
+                  }}
+                >
                   <WarningIcon sx={{ fontSize: 18 }} />
-                </Avatar>
+                </Box>
               </Box>
-              <Typography variant="h5" sx={{ fontWeight: 900, color: '#b91c1c', lineHeight: 1.1 }}>
+              <Typography
+                variant="h5"
+                sx={{
+                  fontWeight: 900,
+                  color: kpis.criticalStockCount > 0 || kpis.delayedOrdersCount > 0 ? '#dc2626' : '#059669',
+                  lineHeight: 1.1,
+                  fontSize: '1.45rem',
+                  mb: 0.5
+                }}
+              >
                 {kpis.criticalStockCount + kpis.delayedOrdersCount + kpis.pendingReservationsCount}
               </Typography>
-              <Typography variant="caption" sx={{ color: '#991b1b', display: 'block', mt: 0.4 }}>
+              <Typography
+                variant="caption"
+                sx={{
+                  color: kpis.criticalStockCount > 0 || kpis.delayedOrdersCount > 0 ? '#991b1b' : '#64748b',
+                  display: 'block',
+                  fontSize: '0.74rem',
+                  lineHeight: 1.3
+                }}
+              >
                 {kpis.criticalStockCount} stock bajo • {kpis.delayedOrdersCount} demorados
               </Typography>
             </Box>
 
-            <Box sx={{ mt: 1.5 }}>
+            <Box sx={{ mt: 2 }}>
               <Chip
                 label={kpis.criticalStockCount > 0 ? 'Resolver Abastecimiento' : 'Operación Fluida'}
                 size="small"
                 sx={{
-                  height: 22,
-                  fontSize: '0.68rem',
+                  height: 24,
+                  fontSize: '0.72rem',
                   fontWeight: 800,
-                  bgcolor: kpis.criticalStockCount > 0 ? '#ef4444' : '#dcfce7',
-                  color: '#ffffff',
+                  bgcolor: kpis.criticalStockCount > 0 ? '#fee2e2' : '#ecfdf5',
+                  color: kpis.criticalStockCount > 0 ? '#b91c1c' : '#047857',
+                  border: `1px solid ${kpis.criticalStockCount > 0 ? '#fca5a5' : '#a7f3d0'}`,
+                  borderRadius: '8px',
                   width: '100%',
                 }}
               />
