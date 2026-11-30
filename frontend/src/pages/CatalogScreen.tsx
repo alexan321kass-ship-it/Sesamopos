@@ -660,65 +660,85 @@ export default function CatalogScreen() {
       </Box>
 
       {/* 2. Tarjetas de Estadísticas & KPIs */}
-      <Grid container spacing={2} sx={{ mb: 3 }}>
-        {/* KPI 1: Total Platillos */}
+      <Grid container spacing={2.5} sx={{ mb: 3 }}>
+        {/* KPI 1: Total Productos */}
         <Grid size={{ xs: 12, sm: 6, lg: 3 }}>
           <Paper
             elevation={0}
             sx={{
-              p: 2.5,
+              p: 2.8,
               height: '100%',
               display: 'flex',
               flexDirection: 'column',
               justifyContent: 'space-between',
-              borderRadius: 3,
-              border: '1px solid #e2e8f0',
+              borderRadius: '20px',
+              border: '1.5px solid #e2e8f0',
               bgcolor: '#ffffff',
               boxShadow: '0 2px 8px rgba(0,0,0,0.02)',
-              transition: 'all 0.2s ease',
+              position: 'relative',
+              overflow: 'hidden',
+              transition: 'all 0.25s cubic-bezier(0.4, 0, 0.2, 1)',
               '&:hover': {
-                borderColor: '#cbd5e1',
-                transform: 'translateY(-2px)',
-                boxShadow: '0 6px 18px rgba(0,0,0,0.06)',
+                borderColor: '#1e290b',
+                transform: 'translateY(-3px)',
+                boxShadow: '0 12px 28px -8px rgba(30, 41, 11, 0.12)',
               },
             }}
           >
+            <Box
+              sx={{
+                position: 'absolute',
+                top: 0,
+                left: 0,
+                right: 0,
+                height: '4px',
+                background: 'linear-gradient(90deg, #1e290b 0%, #3f6212 100%)'
+              }}
+            />
             <Box>
-              <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 1 }}>
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+              <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 1.5 }}>
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.2 }}>
                   <Box
                     sx={{
-                      width: 30,
-                      height: 30,
-                      borderRadius: '50%',
-                      bgcolor: '#f1f5f9',
-                      color: '#334155',
+                      width: 38,
+                      height: 38,
+                      borderRadius: '12px',
+                      bgcolor: 'rgba(30, 41, 11, 0.08)',
+                      color: '#1e290b',
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center',
                     }}
                   >
-                    <FoodIcon sx={{ fontSize: 17 }} />
+                    <FoodIcon sx={{ fontSize: 20 }} />
                   </Box>
                   <Typography
                     variant="caption"
-                    sx={{ fontWeight: 800, color: '#475569', textTransform: 'uppercase', letterSpacing: 0.5, fontSize: '0.72rem' }}
+                    sx={{ fontWeight: 800, color: '#334155', textTransform: 'uppercase', letterSpacing: 0.6, fontSize: '0.74rem' }}
                   >
-                    Total Platillos
+                    Total Productos
                   </Typography>
                 </Box>
                 <Chip
                   label={`${activeCategoriesCount} categorías`}
                   size="small"
-                  sx={{ height: 20, fontSize: '0.65rem', fontWeight: 800, bgcolor: '#f1f5f9', color: '#475569' }}
+                  sx={{
+                    height: 22,
+                    fontSize: '0.7rem',
+                    fontWeight: 800,
+                    bgcolor: '#f8fafc',
+                    color: '#475569',
+                    border: '1px solid #e2e8f0',
+                    borderRadius: '8px'
+                  }}
                 />
               </Box>
-              <Typography variant="h4" sx={{ fontWeight: 900, color: '#1e293b', mb: 0.5, letterSpacing: -0.5 }}>
+              <Typography variant="h3" sx={{ fontWeight: 900, color: '#0f172a', mb: 0.5, fontSize: '2.1rem', letterSpacing: -0.5 }}>
                 {totalProducts}
               </Typography>
             </Box>
-            <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 600 }}>
-              En catálogo activo de restaurante
+            <Typography variant="caption" sx={{ color: '#64748b', fontWeight: 600, fontSize: '0.78rem' }}>
+              Platos y productos en catálogo activo
             </Typography>
           </Paper>
         </Grid>
@@ -728,93 +748,129 @@ export default function CatalogScreen() {
           <Paper
             elevation={0}
             sx={{
-              p: 2.5,
+              p: 2.8,
               height: '100%',
               display: 'flex',
               flexDirection: 'column',
               justifyContent: 'space-between',
-              borderRadius: 3,
-              border: '1px solid #e2e8f0',
+              borderRadius: '20px',
+              border: '1.5px solid #e2e8f0',
               bgcolor: '#ffffff',
               boxShadow: '0 2px 8px rgba(0,0,0,0.02)',
-              transition: 'all 0.2s ease',
+              position: 'relative',
+              overflow: 'hidden',
+              transition: 'all 0.25s cubic-bezier(0.4, 0, 0.2, 1)',
               '&:hover': {
-                borderColor: '#86efac',
-                transform: 'translateY(-2px)',
-                boxShadow: '0 6px 18px rgba(22, 163, 74, 0.08)',
+                borderColor: '#10b981',
+                transform: 'translateY(-3px)',
+                boxShadow: '0 12px 28px -8px rgba(16, 185, 129, 0.16)',
               },
             }}
           >
+            <Box
+              sx={{
+                position: 'absolute',
+                top: 0,
+                left: 0,
+                right: 0,
+                height: '4px',
+                background: 'linear-gradient(90deg, #10b981 0%, #34d399 100%)'
+              }}
+            />
             <Box>
-              <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 1 }}>
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+              <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 1.5 }}>
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.2 }}>
                   <Box
                     sx={{
-                      width: 30,
-                      height: 30,
-                      borderRadius: '50%',
-                      bgcolor: '#dcfce7',
-                      color: '#16a34a',
+                      width: 38,
+                      height: 38,
+                      borderRadius: '12px',
+                      bgcolor: '#ecfdf5',
+                      color: '#059669',
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center',
                     }}
                   >
-                    <CheckIcon sx={{ fontSize: 17 }} />
+                    <CheckIcon sx={{ fontSize: 20 }} />
                   </Box>
                   <Typography
                     variant="caption"
-                    sx={{ fontWeight: 800, color: '#166534', textTransform: 'uppercase', letterSpacing: 0.5, fontSize: '0.72rem' }}
+                    sx={{ fontWeight: 800, color: '#065f46', textTransform: 'uppercase', letterSpacing: 0.6, fontSize: '0.74rem' }}
                   >
                     Disponibles
                   </Typography>
                 </Box>
                 <Chip
-                  label="EN CARTA"
+                  label="● En Carta"
                   size="small"
-                  sx={{ height: 20, fontSize: '0.65rem', fontWeight: 900, bgcolor: '#dcfce7', color: '#15803d' }}
+                  sx={{
+                    height: 22,
+                    fontSize: '0.7rem',
+                    fontWeight: 800,
+                    bgcolor: '#ecfdf5',
+                    color: '#047857',
+                    border: '1px solid #a7f3d0',
+                    borderRadius: '8px'
+                  }}
                 />
               </Box>
-              <Typography variant="h4" sx={{ fontWeight: 900, color: '#15803d', mb: 0.5, letterSpacing: -0.5 }}>
+              <Typography variant="h3" sx={{ fontWeight: 900, color: '#059669', mb: 0.5, fontSize: '2.1rem', letterSpacing: -0.5 }}>
                 {availableProducts}
               </Typography>
             </Box>
-            <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 600 }}>
-              Listos para pedir en salón y domicilios
+            <Typography variant="caption" sx={{ color: '#64748b', fontWeight: 600, fontSize: '0.78rem' }}>
+              Listos para pedir en salón, barra y tienda
             </Typography>
           </Paper>
         </Grid>
 
-        {/* KPI 3: Agotados (86'd) */}
+        {/* KPI 3: Agotados */}
         <Grid size={{ xs: 12, sm: 6, lg: 3 }}>
           <Paper
             elevation={0}
             sx={{
-              p: 2.5,
+              p: 2.8,
               height: '100%',
               display: 'flex',
               flexDirection: 'column',
               justifyContent: 'space-between',
-              borderRadius: 3,
-              border: outOfStockProducts > 0 ? '1px solid #fca5a5' : '1px solid #e2e8f0',
-              bgcolor: outOfStockProducts > 0 ? '#fff5f5' : '#ffffff',
+              borderRadius: '20px',
+              border: outOfStockProducts > 0 ? '1.5px solid #fca5a5' : '1.5px solid #e2e8f0',
+              bgcolor: outOfStockProducts > 0 ? '#fffbfb' : '#ffffff',
               boxShadow: '0 2px 8px rgba(0,0,0,0.02)',
-              transition: 'all 0.2s ease',
+              position: 'relative',
+              overflow: 'hidden',
+              transition: 'all 0.25s cubic-bezier(0.4, 0, 0.2, 1)',
               '&:hover': {
                 borderColor: outOfStockProducts > 0 ? '#ef4444' : '#cbd5e1',
-                transform: 'translateY(-2px)',
-                boxShadow: outOfStockProducts > 0 ? '0 6px 18px rgba(239, 68, 68, 0.12)' : '0 6px 18px rgba(0,0,0,0.06)',
+                transform: 'translateY(-3px)',
+                boxShadow: outOfStockProducts > 0
+                  ? '0 12px 28px -8px rgba(239, 68, 68, 0.16)'
+                  : '0 12px 28px -8px rgba(0,0,0,0.08)',
               },
             }}
           >
+            <Box
+              sx={{
+                position: 'absolute',
+                top: 0,
+                left: 0,
+                right: 0,
+                height: '4px',
+                background: outOfStockProducts > 0
+                  ? 'linear-gradient(90deg, #ef4444 0%, #f87171 100%)'
+                  : 'linear-gradient(90deg, #94a3b8 0%, #cbd5e1 100%)'
+              }}
+            />
             <Box>
-              <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 1 }}>
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+              <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 1.5 }}>
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.2 }}>
                   <Box
                     sx={{
-                      width: 30,
-                      height: 30,
-                      borderRadius: '50%',
+                      width: 38,
+                      height: 38,
+                      borderRadius: '12px',
                       bgcolor: outOfStockProducts > 0 ? '#fee2e2' : '#f1f5f9',
                       color: outOfStockProducts > 0 ? '#dc2626' : '#64748b',
                       display: 'flex',
@@ -822,39 +878,42 @@ export default function CatalogScreen() {
                       justifyContent: 'center',
                     }}
                   >
-                    <CancelIcon sx={{ fontSize: 17 }} />
+                    <CancelIcon sx={{ fontSize: 20 }} />
                   </Box>
                   <Typography
                     variant="caption"
                     sx={{
                       fontWeight: 800,
-                      color: outOfStockProducts > 0 ? '#dc2626' : '#64748b',
+                      color: outOfStockProducts > 0 ? '#991b1b' : '#475569',
                       textTransform: 'uppercase',
-                      letterSpacing: 0.5,
-                      fontSize: '0.72rem',
+                      letterSpacing: 0.6,
+                      fontSize: '0.74rem',
                     }}
                   >
-                    Agotados (86'd)
+                    Agotados
                   </Typography>
                 </Box>
                 <Chip
-                  label={outOfStockProducts > 0 ? `⚠️ ${outOfStockProducts} SIN STOCK` : '🟢 100% ACTIVO'}
+                  label={outOfStockProducts > 0 ? `⚠️ ${outOfStockProducts} Sin stock` : '✓ 100% Activo'}
                   size="small"
                   sx={{
-                    height: 20,
-                    fontSize: '0.65rem',
-                    fontWeight: 900,
-                    bgcolor: outOfStockProducts > 0 ? '#fee2e2' : '#f0fdf4',
-                    color: outOfStockProducts > 0 ? '#b91c1c' : '#15803d',
+                    height: 22,
+                    fontSize: '0.7rem',
+                    fontWeight: 800,
+                    bgcolor: outOfStockProducts > 0 ? '#fee2e2' : '#ecfdf5',
+                    color: outOfStockProducts > 0 ? '#b91c1c' : '#047857',
+                    border: `1px solid ${outOfStockProducts > 0 ? '#fca5a5' : '#a7f3d0'}`,
+                    borderRadius: '8px'
                   }}
                 />
               </Box>
               <Typography
-                variant="h4"
+                variant="h3"
                 sx={{
                   fontWeight: 900,
-                  color: outOfStockProducts > 0 ? '#dc2626' : '#1e293b',
+                  color: outOfStockProducts > 0 ? '#dc2626' : '#0f172a',
                   mb: 0.5,
+                  fontSize: '2.1rem',
                   letterSpacing: -0.5,
                 }}
               >
@@ -863,9 +922,9 @@ export default function CatalogScreen() {
             </Box>
             <Typography
               variant="caption"
-              sx={{ color: outOfStockProducts > 0 ? '#dc2626' : 'text.secondary', fontWeight: 600 }}
+              sx={{ color: outOfStockProducts > 0 ? '#b91c1c' : '#64748b', fontWeight: 600, fontSize: '0.78rem' }}
             >
-              {outOfStockProducts > 0 ? 'Ocultos temporalmente en la carta' : 'Carta 100% disponible para orden'}
+              {outOfStockProducts > 0 ? 'Pausados temporalmente en la carta' : 'Todos los productos disponibles para orden'}
             </Typography>
           </Paper>
         </Grid>
@@ -875,59 +934,79 @@ export default function CatalogScreen() {
           <Paper
             elevation={0}
             sx={{
-              p: 2.5,
+              p: 2.8,
               height: '100%',
               display: 'flex',
               flexDirection: 'column',
               justifyContent: 'space-between',
-              borderRadius: 3,
-              border: '1px solid #e2e8f0',
+              borderRadius: '20px',
+              border: '1.5px solid #e2e8f0',
               bgcolor: '#ffffff',
               boxShadow: '0 2px 8px rgba(0,0,0,0.02)',
-              transition: 'all 0.2s ease',
+              position: 'relative',
+              overflow: 'hidden',
+              transition: 'all 0.25s cubic-bezier(0.4, 0, 0.2, 1)',
               '&:hover': {
-                borderColor: '#7dd3fc',
-                transform: 'translateY(-2px)',
-                boxShadow: '0 6px 18px rgba(2, 132, 199, 0.08)',
+                borderColor: '#0284c7',
+                transform: 'translateY(-3px)',
+                boxShadow: '0 12px 28px -8px rgba(2, 132, 199, 0.16)',
               },
             }}
           >
+            <Box
+              sx={{
+                position: 'absolute',
+                top: 0,
+                left: 0,
+                right: 0,
+                height: '4px',
+                background: 'linear-gradient(90deg, #0284c7 0%, #38bdf8 100%)'
+              }}
+            />
             <Box>
-              <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 1 }}>
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+              <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 1.5 }}>
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.2 }}>
                   <Box
                     sx={{
-                      width: 30,
-                      height: 30,
-                      borderRadius: '50%',
-                      bgcolor: '#e0f2fe',
+                      width: 38,
+                      height: 38,
+                      borderRadius: '12px',
+                      bgcolor: '#f0f9ff',
                       color: '#0284c7',
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center',
                     }}
                   >
-                    <TrendingUpIcon sx={{ fontSize: 17 }} />
+                    <TrendingUpIcon sx={{ fontSize: 20 }} />
                   </Box>
                   <Typography
                     variant="caption"
-                    sx={{ fontWeight: 800, color: '#0369a1', textTransform: 'uppercase', letterSpacing: 0.5, fontSize: '0.72rem' }}
+                    sx={{ fontWeight: 800, color: '#0369a1', textTransform: 'uppercase', letterSpacing: 0.6, fontSize: '0.74rem' }}
                   >
                     Margen Promedio
                   </Typography>
                 </Box>
                 <Chip
-                  label="ESTIMADO"
+                  label="Rentabilidad"
                   size="small"
-                  sx={{ height: 20, fontSize: '0.65rem', fontWeight: 800, bgcolor: '#e0f2fe', color: '#0284c7' }}
+                  sx={{
+                    height: 22,
+                    fontSize: '0.7rem',
+                    fontWeight: 800,
+                    bgcolor: '#f0f9ff',
+                    color: '#0369a1',
+                    border: '1px solid #bae6fd',
+                    borderRadius: '8px'
+                  }}
                 />
               </Box>
-              <Typography variant="h4" sx={{ fontWeight: 900, color: '#0284c7', mb: 0.5, letterSpacing: -0.5 }}>
+              <Typography variant="h3" sx={{ fontWeight: 900, color: '#0284c7', mb: 0.5, fontSize: '2.1rem', letterSpacing: -0.5 }}>
                 {avgMarginPercentage}%
               </Typography>
             </Box>
-            <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 600 }}>
-              Rentabilidad bruta promedio del menú
+            <Typography variant="caption" sx={{ color: '#64748b', fontWeight: 600, fontSize: '0.78rem' }}>
+              Rentabilidad bruta estimada de la carta
             </Typography>
           </Paper>
         </Grid>
