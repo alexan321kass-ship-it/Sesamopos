@@ -564,25 +564,6 @@ export default function CatalogScreen() {
                 <Typography variant="h5" sx={{ fontWeight: 900, color: '#1e290b', letterSpacing: -0.5 }}>
                   Catálogo de Menú y Carta
                 </Typography>
-                <Chip
-                  label={
-                    canManageCatalog
-                      ? 'Admin • Control Total'
-                      : canToggleAvailability
-                      ? 'Cocina • Disponibilidad'
-                      : 'Modo Consulta'
-                  }
-                  size="small"
-                  sx={{
-                    fontWeight: 800,
-                    fontSize: '0.72rem',
-                    borderRadius: 2,
-                    bgcolor: canManageCatalog ? '#ecfccb' : '#ffedd5',
-                    color: canManageCatalog ? '#3f6212' : '#c2410c',
-                    border: `1px solid ${canManageCatalog ? '#bef264' : '#fed7aa'}`,
-                    height: 24,
-                  }}
-                />
               </Box>
               <Typography variant="body2" color="text.secondary" sx={{ mt: 0.4 }}>
                 Administra platos, precios, recetas, fotos y disponibilidad sincronizados en tiempo real con el POS y el Menú Digital QR.

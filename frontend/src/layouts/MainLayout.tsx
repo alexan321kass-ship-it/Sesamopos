@@ -587,13 +587,6 @@ export default function MainLayout() {
                 sx={{ display: { xs: 'none', md: 'inline-flex' }, bgcolor: 'rgba(79, 70, 229, 0.12)', color: '#4f46e5', fontWeight: 800, border: '1px solid #4f46e5' }}
               />
             )}
-            {user?.role === 'ADMINISTRADOR' && (
-              <Chip
-                label="👑 Admin 360°"
-                size="small"
-                sx={{ display: { xs: 'none', md: 'inline-flex' }, bgcolor: 'rgba(30, 41, 11, 0.12)', color: '#1e290b', fontWeight: 800, border: '1px solid #1e290b' }}
-              />
-            )}
 
             {pendingRecipesCount > 0 && (
               <Tooltip title={`Tienes ${pendingRecipesCount} platillo(s) en menú con receta pendiente de configurar. Haz clic para ir al Gestor de Recetas.`}>
