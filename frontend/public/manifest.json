@@ -2,43 +2,43 @@
   "name": "Sésamo - Sistema POS & Restaurante",
   "short_name": "Sésamo POS",
   "description": "Sistema punto de venta, comandas, mesas, cocina y gestión gastronómica Sésamo.",
-  "start_url": "/pos/",
-  "id": "/pos/",
+  "start_url": "https://sesamo.com.co/pos/#/dashboard",
+  "id": "https://sesamo.com.co/pos/",
   "display": "standalone",
   "orientation": "any",
   "background_color": "#1e290b",
   "theme_color": "#65a30d",
-  "scope": "/pos/",
+  "scope": "https://sesamo.com.co/pos/",
   "lang": "es",
   "categories": ["business", "food", "productivity"],
   "icons": [
     {
-      "src": "/pos/icon-512.png",
+      "src": "https://sesamo.com.co/pos/icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/pos/icon-512.png",
+      "src": "https://sesamo.com.co/pos/icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
     },
     {
-      "src": "/pos/icon-192.png",
+      "src": "https://sesamo.com.co/pos/icon-192.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/pos/icon-192.png",
+      "src": "https://sesamo.com.co/pos/icon-192.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "maskable"
     },
     {
-      "src": "/pos/logo.png",
-      "sizes": "672x371",
+      "src": "https://sesamo.com.co/pos/logo.png",
+      "sizes": "306x120",
       "type": "image/png",
       "purpose": "any"
     }

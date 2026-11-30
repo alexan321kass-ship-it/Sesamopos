@@ -18,6 +18,7 @@ import {
   VisibilityOff as VisibilityOffIcon
 } from '@mui/icons-material';
 import { useAuthStore } from '../store/authStore';
+import { SESAMO_LOGO_DATA_URL } from '../assets/logoBase64';
 import { mockApi } from '../services/mockApi';
 
 export default function Login() {
@@ -107,7 +108,7 @@ export default function Login() {
           <Box sx={{ mb: 3, textAlign: 'center' }}>
             <Box
               component="img"
-              src="./logo.png"
+              src={SESAMO_LOGO_DATA_URL}
               alt="Sésamo Alimentos"
               sx={{
                 height: 125,

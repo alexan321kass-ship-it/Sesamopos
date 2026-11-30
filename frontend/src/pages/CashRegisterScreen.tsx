@@ -62,6 +62,7 @@ import { CashRegister, Order, DeliveryOrder, Table as RestaurantTable, StoreSett
 import BillingModal from '../components/BillingModal';
 import { parseDateOrTimestamp } from '../utils/timeUtils';
 import { downloadReportZPdf, ReportZPdfPayload } from '../utils/reportZPdfGenerator';
+import { SESAMO_TICKET_LOGO_DATA_URL } from '../assets/logoBase64';
 
 export default function CashRegisterScreen() {
   const { user } = useAuthStore();
@@ -2053,9 +2054,9 @@ export default function CashRegisterScreen() {
                 <Box sx={{ textAlign: 'center', mb: 2 }}>
                   <Box
                     component="img"
-                    src="./logo.png"
+                    src={SESAMO_TICKET_LOGO_DATA_URL}
                     alt="Sésamo Logo"
-                    sx={{ width: 100, height: 'auto', mx: 'auto', mb: 1, display: 'block', filter: 'grayscale(100%) contrast(150%)' }}
+                    sx={{ width: 110, height: 'auto', mx: 'auto', mb: 1, display: 'block' }}
                   />
                   <Typography variant="subtitle1" sx={{ fontWeight: 900, fontFamily: 'monospace' }}>
                     {storeSettings?.storeName?.toUpperCase() || 'RESTAURANTE SÉSAMO'}

@@ -1,5 +1,5 @@
-// Sésamo POS Service Worker v8 - Auto-cache refresh & PWA support
-const CACHE_NAME = 'sesamo-pos-v8';
+// Sésamo POS Service Worker v10 - Auto-cache refresh & PWA support
+const CACHE_NAME = 'sesamo-pos-v10';
 const STATIC_ASSETS = [
   '/pos/manifest.json',
   '/pos/logo.png',

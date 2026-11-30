@@ -36,6 +36,7 @@ import { mockApi } from '../services/mockApi';
 import { useAuthStore } from '../store/authStore';
 import { playKitchenBellSound } from '../utils/audioAlerts';
 import { notifyRealtimeEvent } from '../services/eventBus';
+import { SESAMO_TICKET_LOGO_DATA_URL } from '../assets/logoBase64';
 
 interface BillingModalProps {
   open: boolean;
@@ -75,7 +76,36 @@ export default function BillingModal({ open, onClose, order, table, onPaymentSuc
   // Invoice finished view
   const [completedInvoice, setCompletedInvoice] = useState<Invoice | null>(null);
   const [isCashOpen, setIsCashOpen] = useState<boolean>(true);
-  const [ticketWidth, setTicketWidth] = useState<'80mm' | '58mm'>('80mm');
+  const [ticketWidth, setTicketWidth] = useState<'80mm' | '58mm'>(() => {
+    try {
+      return (localStorage.getItem('sesamo_ticket_width') as '80mm' | '58mm') || '58mm';
+    } catch {
+      return '58mm';
+    }
+  });
+  const [showTicketLogo, setShowTicketLogo] = useState<boolean>(() => {
+    try {
+      const saved = localStorage.getItem('sesamo_ticket_show_logo');
+      return saved !== null ? saved === 'true' : true;
+    } catch {
+      return true;
+    }
+  });
+
+  const handleSelectTicketWidth = (w: '80mm' | '58mm') => {
+    setTicketWidth(w);
+    try {
+      localStorage.setItem('sesamo_ticket_width', w);
+    } catch {}
+  };
+
+  const handleToggleLogo = () => {
+    const next = !showTicketLogo;
+    setShowTicketLogo(next);
+    try {
+      localStorage.setItem('sesamo_ticket_show_logo', String(next));
+    } catch {}
+  };
 
   useEffect(() => {
     const handleSettingsUpdate = () => {
@@ -98,6 +128,12 @@ export default function BillingModal({ open, onClose, order, table, onPaymentSuc
 
       mockApi.settings.get().then((s) => {
         setStoreSettings(s);
+        if (s.ticketPaperWidth) {
+          setTicketWidth(s.ticketPaperWidth);
+        }
+        if (s.ticketShowLogo !== undefined) {
+          setShowTicketLogo(s.ticketShowLogo);
+        }
         const defTip = s.defaultTipPercentage ?? 10;
         setTipPercentage(defTip);
 
@@ -304,65 +340,238 @@ export default function BillingModal({ open, onClose, order, table, onPaymentSuc
   };
 
   const handlePrintReceipt = () => {
-    const el = document.getElementById('printable-ticket');
-    if (el) {
-      const iframe = document.createElement('iframe');
-      iframe.style.position = 'fixed';
-      iframe.style.right = '0';
-      iframe.style.bottom = '0';
-      iframe.style.width = '0';
-      iframe.style.height = '0';
-      iframe.style.border = '0';
-      document.body.appendChild(iframe);
+    if (!completedInvoice) {
+      window.print();
+      return;
+    }
 
-      const doc = iframe.contentWindow?.document;
-      if (doc) {
-        doc.open();
-        doc.write(`
-          <!DOCTYPE html>
-          <html>
-            <head>
-              <title>Factura de Venta POS - Sésamo</title>
-              <style>
-                @page {
-                  size: ${ticketWidth} auto;
-                  margin: 0;
-                }
-                body {
-                  font-family: 'Courier New', Courier, monospace, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-                  margin: 0;
-                  padding: ${ticketWidth === '58mm' ? '3mm 2mm' : '5mm 4mm'};
-                  width: ${ticketWidth === '58mm' ? '50mm' : '72mm'};
-                  max-width: ${ticketWidth === '58mm' ? '50mm' : '72mm'};
-                  color: #000000;
-                  font-size: ${ticketWidth === '58mm' ? '9.5px' : '11px'};
-                  line-height: 1.35;
-                }
-                * { box-sizing: border-box; }
-                hr { border: none; border-top: 1px dashed #000; margin: 6px 0; }
-                .text-center { text-align: center; }
-                .text-right { text-align: right; }
-                .bold { font-weight: bold; }
-              </style>
-            </head>
-            <body>
-              ${el.innerHTML}
-            </body>
-          </html>
-        `);
-        doc.close();
+    const is58 = ticketWidth === '58mm';
+    const printableWidth = is58 ? '48mm' : '72mm';
+    const baseFontSize = is58 ? '9.5px' : '11px';
+    const logoMaxWidth = is58 ? '34mm' : '48mm';
+    const logoMaxHeight = is58 ? '30mm' : '42mm';
 
-        iframe.contentWindow?.focus();
-        setTimeout(() => {
-          iframe.contentWindow?.print();
-          setTimeout(() => {
-            if (document.body.contains(iframe)) {
-              document.body.removeChild(iframe);
-            }
-          }, 2000);
-        }, 250);
-        return;
+    const storeName = storeSettings?.name || storeSettings?.storeName || 'SÉSAMO ALIMENTOS';
+    const nit = storeSettings?.nit ? `NIT: ${storeSettings.nit}` : '';
+    const address = storeSettings?.address ? storeSettings.address : '';
+    const phone = storeSettings?.phone ? `Tel: ${storeSettings.phone}` : '';
+    const resolution = completedInvoice.resolutionInfo || storeSettings?.ticketFooter || '';
+    const footerMsg = storeSettings?.ticketFooter || '¡Gracias por su visita a Sésamo Alimentos!';
+
+    let taxLabel = 'Exento (0%)';
+    if (storeSettings?.taxType === 'IMPOCONSUMO_8') taxLabel = 'Impoconsumo (8%)';
+    else if (storeSettings?.taxType === 'IVA_19') taxLabel = 'IVA (19%)';
+
+    const orderNum = order?.orderNumber || completedInvoice.invoiceNumber.slice(-4);
+    const tableAssigned = order?.tableId && String(order.tableId).toLowerCase() !== 'barra'
+      ? `Mesa / Ficha Asignada: ${order.tableId}`
+      : 'Retiro en mostrador';
+
+    const receiptHtml = `<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8">
+    <title>Factura POS - ${completedInvoice.invoiceNumber}</title>
+    <style>
+      @page {
+        size: ${ticketWidth} auto;
+        margin: 0;
       }
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+      html, body {
+        width: ${printableWidth};
+        max-width: ${printableWidth};
+        margin: 0 auto;
+        padding: ${is58 ? '1.5mm 0.5mm' : '3mm 1.5mm'};
+        font-family: 'Courier New', Courier, monospace, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+        font-size: ${baseFontSize};
+        line-height: 1.25;
+        color: #000000;
+        background: #ffffff;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+      .text-center { text-align: center; }
+      .text-right { text-align: right; }
+      .bold { font-weight: bold; }
+      .ticket-logo {
+        display: block;
+        max-width: ${logoMaxWidth};
+        max-height: ${logoMaxHeight};
+        height: auto;
+        margin: 0 auto 3px auto;
+        filter: grayscale(100%) contrast(200%);
+        object-fit: contain;
+      }
+      .dashed {
+        border-top: 1px dashed #000000;
+        margin: 4px 0;
+      }
+      .flex-between {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        margin: 1.5px 0;
+        width: 100%;
+      }
+      .item-name {
+        flex: 1;
+        padding-right: 4px;
+        word-break: break-word;
+      }
+      .item-price {
+        white-space: nowrap;
+        font-weight: bold;
+        text-align: right;
+      }
+      .turno-box {
+        text-align: center;
+        border-top: 1px dashed #000000;
+        border-bottom: 1px dashed #000000;
+        padding: 3px 0;
+        margin: 4px 0;
+      }
+      .turno-title {
+        font-size: ${is58 ? '7.5px' : '9px'};
+        font-weight: 800;
+        letter-spacing: 0.5px;
+      }
+      .turno-num {
+        font-size: ${is58 ? '15px' : '18px'};
+        font-weight: 900;
+        margin: 1px 0;
+      }
+      .total-line {
+        display: flex;
+        justify-content: space-between;
+        font-size: ${is58 ? '12px' : '14px'};
+        font-weight: 900;
+        padding: 2px 0;
+      }
+    </style>
+  </head>
+  <body>
+    ${showTicketLogo ? `<img src="${SESAMO_TICKET_LOGO_DATA_URL}" class="ticket-logo" alt="Logo Sésamo" />` : ''}
+
+    <div class="text-center">
+      <div style="font-weight: 900; font-size: ${is58 ? '11px' : '13px'}; text-transform: uppercase;">${storeName}</div>
+      ${nit ? `<div>${nit}</div>` : ''}
+      ${address ? `<div>${address}</div>` : ''}
+      ${phone ? `<div>${phone}</div>` : ''}
+      ${resolution ? `<div style="font-size: ${is58 ? '7.5px' : '8.5px'}; margin-top: 2px;">${resolution}</div>` : ''}
+    </div>
+
+    <div class="turno-box">
+      <div class="turno-title">✓ AUTOSERVICIO • PAGO CONFIRMADO</div>
+      <div class="turno-num">TURNO #${orderNum}</div>
+      <div style="font-size: ${is58 ? '7.5px' : '9px'}; font-weight: 600;">${tableAssigned}</div>
+    </div>
+
+    <div style="font-size: ${is58 ? '8px' : '9.5px'};">
+      <div class="flex-between"><span>Factura:</span> <b>${completedInvoice.invoiceNumber}</b></div>
+      <div class="flex-between"><span>Fecha:</span> <b>${new Date(completedInvoice.createdAt).toLocaleString('es-CO')}</b></div>
+      <div class="flex-between"><span>Cliente:</span> <b>${completedInvoice.customerName}</b></div>
+      <div class="flex-between"><span>NIT/CC:</span> <b>${completedInvoice.customerDocument}</b></div>
+      <div class="flex-between"><span>Atendido por:</span> <b>${completedInvoice.waiterName || 'Caja'}</b></div>
+    </div>
+
+    <div class="dashed"></div>
+
+    <!-- Items -->
+    <div style="font-size: ${is58 ? '8.5px' : '10.5px'};">
+      ${completedInvoice.items.map(it => `
+        <div class="flex-between">
+          <span class="item-name">${it.quantity}x ${it.productName}</span>
+          <span class="item-price">$${it.totalPrice.toLocaleString('es-CO')}</span>
+        </div>
+      `).join('')}
+    </div>
+
+    <div class="dashed"></div>
+
+    <!-- Totals -->
+    <div style="font-size: ${is58 ? '8.5px' : '10px'};">
+      <div class="flex-between">
+        <span>Subtotal:</span>
+        <span>$${completedInvoice.subtotal.toLocaleString('es-CO')}</span>
+      </div>
+      ${completedInvoice.tax > 0 ? `
+      <div class="flex-between">
+        <span>Impuesto (${taxLabel}):</span>
+        <span>$${completedInvoice.tax.toLocaleString('es-CO')}</span>
+      </div>` : ''}
+      ${completedInvoice.tip > 0 ? `
+      <div class="flex-between">
+        <span>Propina Voluntaria:</span>
+        <span>$${completedInvoice.tip.toLocaleString('es-CO')}</span>
+      </div>` : ''}
+      ${completedInvoice.discount > 0 ? `
+      <div class="flex-between" style="color: #000; font-weight: bold;">
+        <span>Descuento:</span>
+        <span>-$${completedInvoice.discount.toLocaleString('es-CO')}</span>
+      </div>` : ''}
+
+      <div class="dashed"></div>
+
+      <div class="total-line">
+        <span>TOTAL A PAGAR:</span>
+        <span>$${completedInvoice.total.toLocaleString('es-CO')}</span>
+      </div>
+
+      <div class="dashed"></div>
+
+      <div class="flex-between">
+        <span>Método de Pago:</span>
+        <b>${completedInvoice.paymentMethod}</b>
+      </div>
+      ${completedInvoice.cashReceived ? `
+      <div class="flex-between">
+        <span>Efectivo Recibido:</span>
+        <span>$${completedInvoice.cashReceived.toLocaleString('es-CO')}</span>
+      </div>
+      <div class="flex-between" style="font-weight: 800;">
+        <span>Cambio / Vueltas:</span>
+        <span>$${(completedInvoice.changeGiven ?? 0).toLocaleString('es-CO')}</span>
+      </div>` : ''}
+    </div>
+
+    <div class="dashed"></div>
+
+    <div class="text-center" style="font-size: ${is58 ? '7.5px' : '9px'}; margin-top: 3px;">
+      <div>${footerMsg}</div>
+    </div>
+  </body>
+</html>`;
+
+    const iframe = document.createElement('iframe');
+    iframe.style.position = 'fixed';
+    iframe.style.right = '0';
+    iframe.style.bottom = '0';
+    iframe.style.width = '0';
+    iframe.style.height = '0';
+    iframe.style.border = '0';
+    document.body.appendChild(iframe);
+
+    const doc = iframe.contentWindow?.document;
+    if (doc) {
+      doc.open();
+      doc.write(receiptHtml);
+      doc.close();
+
+      iframe.contentWindow?.focus();
+      setTimeout(() => {
+        iframe.contentWindow?.print();
+        setTimeout(() => {
+          if (document.body.contains(iframe)) {
+            document.body.removeChild(iframe);
+          }
+        }, 2000);
+      }, 250);
+      return;
     }
     window.print();
   };
@@ -387,13 +596,13 @@ export default function BillingModal({ open, onClose, order, table, onPaymentSuc
             position: fixed !important;
             left: 0 !important;
             top: 0 !important;
-            width: 80mm !important;
-            max-width: 80mm !important;
+            width: ${ticketWidth === '58mm' ? '48mm' : '72mm'} !important;
+            max-width: ${ticketWidth === '58mm' ? '48mm' : '72mm'} !important;
             margin: 0 !important;
-            padding: 4mm !important;
+            padding: ${ticketWidth === '58mm' ? '2mm 1mm' : '4mm 2mm'} !important;
             border: none !important;
             box-shadow: none !important;
-            font-size: 11px !important;
+            font-size: ${ticketWidth === '58mm' ? '9.5px' : '11px'} !important;
           }
         }
       `}</style>
@@ -444,8 +653,8 @@ export default function BillingModal({ open, onClose, order, table, onPaymentSuc
               id="printable-ticket"
               elevation={0}
               sx={{
-                p: 3,
-                maxWidth: 400,
+                p: ticketWidth === '58mm' ? 2 : 3,
+                maxWidth: ticketWidth === '58mm' ? 310 : 400,
                 mx: 'auto',
                 bgcolor: '#fff',
                 border: '2px dashed #94a3b8',
@@ -454,104 +663,121 @@ export default function BillingModal({ open, onClose, order, table, onPaymentSuc
                 fontFamily: 'monospace'
               }}
             >
-              <Box sx={{ textAlign: 'center', mb: 2 }}>
-                <Box
-                  component="img"
-                  src="./logo.png"
-                  alt="Sésamo Logo"
-                  sx={{
-                    width: ticketWidth === '58mm' ? 85 : 120,
-                    height: 'auto',
-                    mx: 'auto',
-                    mb: 1,
-                    display: 'block',
-                    filter: 'grayscale(100%) contrast(150%)',
-                  }}
-                />
-                <Typography variant="h6" sx={{ fontWeight: 900, letterSpacing: 1 }}>{storeSettings?.name || storeSettings?.storeName || 'SÉSAMO ALIMENTOS'}</Typography>
-                <Typography variant="caption" sx={{ display: 'block' }}>NIT: {storeSettings?.nit || '901.482.930-1'}</Typography>
-                <Typography variant="caption" sx={{ display: 'block' }}>{storeSettings?.address || 'Calle 100 # 15-24, Bogotá D.C.'}</Typography>
-                <Typography variant="caption" sx={{ display: 'block' }}>Tel: {storeSettings?.phone || '+57 601 745 8900'}</Typography>
-                <Typography variant="caption" sx={{ display: 'block', mt: 0.5, fontWeight: 700 }}>
-                  {completedInvoice.resolutionInfo}
+              <Box sx={{ textAlign: 'center', mb: 1.5 }}>
+                {showTicketLogo && (
+                  <Box
+                    component="img"
+                    src={SESAMO_TICKET_LOGO_DATA_URL}
+                    alt="Sésamo Logo"
+                    sx={{
+                      width: ticketWidth === '58mm' ? 82 : 115,
+                      height: 'auto',
+                      mx: 'auto',
+                      mb: 0.8,
+                      display: 'block',
+                    }}
+                  />
+                )}
+                <Typography variant={ticketWidth === '58mm' ? 'subtitle1' : 'h6'} sx={{ fontWeight: 900, letterSpacing: 0.5, textTransform: 'uppercase' }}>
+                  {storeSettings?.name || storeSettings?.storeName || 'SÉSAMO ALIMENTOS'}
                 </Typography>
+                {storeSettings?.nit && (
+                  <Typography variant="caption" sx={{ display: 'block', fontSize: ticketWidth === '58mm' ? '0.7rem' : '0.75rem' }}>
+                    NIT: {storeSettings.nit}
+                  </Typography>
+                )}
+                {storeSettings?.address && (
+                  <Typography variant="caption" sx={{ display: 'block', fontSize: ticketWidth === '58mm' ? '0.7rem' : '0.75rem' }}>
+                    {storeSettings.address}
+                  </Typography>
+                )}
+                {storeSettings?.phone && (
+                  <Typography variant="caption" sx={{ display: 'block', fontSize: ticketWidth === '58mm' ? '0.7rem' : '0.75rem' }}>
+                    Tel: {storeSettings.phone}
+                  </Typography>
+                )}
+                {completedInvoice.resolutionInfo && (
+                  <Typography variant="caption" sx={{ display: 'block', mt: 0.5, fontWeight: 700, fontSize: ticketWidth === '58mm' ? '0.65rem' : '0.72rem' }}>
+                    {completedInvoice.resolutionInfo}
+                  </Typography>
+                )}
               </Box>
 
               {/* Banner de Turno para Autoservicio */}
               <Box
                 sx={{
                   textAlign: 'center',
-                  py: 1,
+                  py: 0.8,
                   my: 1,
-                  borderTop: '2px dashed #000',
-                  borderBottom: '2px dashed #000',
+                  borderTop: '1px dashed #000',
+                  borderBottom: '1px dashed #000',
                 }}
               >
-                <Typography variant="caption" sx={{ fontWeight: 800, letterSpacing: 1, display: 'block', color: '#16a34a' }}>
+                <Typography variant="caption" sx={{ fontWeight: 800, letterSpacing: 0.5, display: 'block', color: '#16a34a', fontSize: ticketWidth === '58mm' ? '0.68rem' : '0.75rem' }}>
                   ✓ AUTOSERVICIO • PAGO CONFIRMADO
                 </Typography>
-                <Typography variant="h4" sx={{ fontWeight: 900, my: 0.3 }}>
+                <Typography variant={ticketWidth === '58mm' ? 'h5' : 'h4'} sx={{ fontWeight: 900, my: 0.2 }}>
                   TURNO #{order?.orderNumber || completedInvoice.invoiceNumber.slice(-4)}
                 </Typography>
-                <Typography variant="caption" sx={{ fontWeight: 700, display: 'block' }}>
+                <Typography variant="caption" sx={{ fontWeight: 700, display: 'block', fontSize: ticketWidth === '58mm' ? '0.68rem' : '0.75rem' }}>
                   {order?.tableId && String(order.tableId).toLowerCase() !== 'barra'
                     ? `Mesa / Ficha Asignada: ${order.tableId}`
                     : 'Espera tu llamado o número para retirar en mostrador'}
                 </Typography>
               </Box>
 
-              <Divider sx={{ my: 1, borderColor: '#000' }} />
+              <Divider sx={{ my: 0.8, borderColor: '#000', borderStyle: 'dashed' }} />
 
-              <Box sx={{ fontSize: '0.8rem', mb: 1 }}>
+              <Box sx={{ fontSize: ticketWidth === '58mm' ? '0.72rem' : '0.8rem', mb: 0.8 }}>
                 <div>Factura: <strong>{completedInvoice.invoiceNumber}</strong></div>
-                <div>Fecha: <strong>{new Date(completedInvoice.createdAt).toLocaleString()}</strong></div>
+                <div>Fecha: <strong>{new Date(completedInvoice.createdAt).toLocaleString('es-CO')}</strong></div>
                 <div>Cliente: <strong>{completedInvoice.customerName}</strong></div>
                 <div>NIT/CC: <strong>{completedInvoice.customerDocument}</strong></div>
                 <div>Atendido por: <strong>{completedInvoice.waiterName}</strong></div>
               </Box>
 
-              <Divider sx={{ my: 1, borderColor: '#000' }} />
+              <Divider sx={{ my: 0.8, borderColor: '#000', borderStyle: 'dashed' }} />
 
               {/* Items Table */}
-              <Box sx={{ fontSize: '0.8rem', mb: 1 }}>
+              <Box sx={{ fontSize: ticketWidth === '58mm' ? '0.73rem' : '0.8rem', mb: 0.8 }}>
                 {completedInvoice.items.map((it, idx) => (
-                  <Box key={idx} sx={{ display: 'flex', justifyContent: 'space-between', mb: 0.5 }}>
-                    <span>{it.quantity}x {it.productName}</span>
-                    <span>${it.totalPrice.toLocaleString()}</span>
+                  <Box key={idx} sx={{ display: 'flex', justifyContent: 'space-between', mb: 0.3 }}>
+                    <span style={{ flex: 1, paddingRight: '4px', wordBreak: 'break-word' }}>{it.quantity}x {it.productName}</span>
+                    <span style={{ fontWeight: 700, whiteSpace: 'nowrap' }}>${it.totalPrice.toLocaleString('es-CO')}</span>
                   </Box>
                 ))}
               </Box>
 
-              <Divider sx={{ my: 1, borderColor: '#000' }} />
+              <Divider sx={{ my: 0.8, borderColor: '#000', borderStyle: 'dashed' }} />
 
-              <Box sx={{ fontSize: '0.85rem' }}>
+              <Box sx={{ fontSize: ticketWidth === '58mm' ? '0.75rem' : '0.85rem' }}>
                 <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
                   <span>Subtotal:</span>
-                  <span>${completedInvoice.subtotal.toLocaleString()}</span>
+                  <span>${completedInvoice.subtotal.toLocaleString('es-CO')}</span>
                 </Box>
                 {completedInvoice.tax > 0 && (
                   <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
                     <span>Impuesto ({storeSettings?.taxType === 'IVA_19' ? 'IVA 19%' : 'Impoconsumo 8%'}):</span>
-                    <span>${completedInvoice.tax.toLocaleString()}</span>
+                    <span>${completedInvoice.tax.toLocaleString('es-CO')}</span>
                   </Box>
                 )}
                 {completedInvoice.tip > 0 && (
                   <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
                     <span>Propina Voluntaria:</span>
-                    <span>${completedInvoice.tip.toLocaleString()}</span>
+                    <span>${completedInvoice.tip.toLocaleString('es-CO')}</span>
                   </Box>
                 )}
                 {completedInvoice.discount > 0 && (
                   <Box sx={{ display: 'flex', justifyContent: 'space-between', color: '#dc2626' }}>
                     <span>Descuento:</span>
-                    <span>-${completedInvoice.discount.toLocaleString()}</span>
+                    <span>-${completedInvoice.discount.toLocaleString('es-CO')}</span>
                   </Box>
                 )}
-                <Box sx={{ display: 'flex', justifyContent: 'space-between', fontWeight: 900, fontSize: '1.1rem', mt: 1 }}>
+                <Box sx={{ display: 'flex', justifyContent: 'space-between', fontWeight: 900, fontSize: ticketWidth === '58mm' ? '0.95rem' : '1.1rem', mt: 0.8 }}>
                   <span>TOTAL A PAGAR:</span>
-                  <span>${completedInvoice.total.toLocaleString()}</span>
+                  <span>${completedInvoice.total.toLocaleString('es-CO')}</span>
                 </Box>
-                <Divider sx={{ my: 1, borderColor: '#000' }} />
+                <Divider sx={{ my: 0.8, borderColor: '#000', borderStyle: 'dashed' }} />
                 <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
                   <span>Método de Pago:</span>
                   <span><strong>{completedInvoice.paymentMethod}</strong></span>
@@ -560,30 +786,44 @@ export default function BillingModal({ open, onClose, order, table, onPaymentSuc
                   <>
                     <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
                       <span>Efectivo Recibido:</span>
-                      <span>${completedInvoice.cashReceived.toLocaleString()}</span>
+                      <span>${completedInvoice.cashReceived.toLocaleString('es-CO')}</span>
                     </Box>
                     <Box sx={{ display: 'flex', justifyContent: 'space-between', fontWeight: 900, color: '#4d7c0f' }}>
                       <span>Cambio / Vueltas:</span>
-                      <span>${completedInvoice.changeGiven?.toLocaleString()}</span>
+                      <span>${completedInvoice.changeGiven?.toLocaleString('es-CO')}</span>
                     </Box>
                   </>
                 )}
               </Box>
 
-              <Box sx={{ textAlign: 'center', mt: 2, pt: 1, borderTop: '1px solid #000', fontSize: '0.75rem' }}>
+              <Box sx={{ textAlign: 'center', mt: 1.5, pt: 0.8, borderTop: '1px dashed #000', fontSize: ticketWidth === '58mm' ? '0.68rem' : '0.75rem' }}>
                 <div>{storeSettings?.ticketFooter || '¡Gracias por su visita a Sésamo Alimentos!'}</div>
-                <div style={{ fontSize: '0.7rem', color: '#555', marginTop: '3px' }}>Síguenos en Instagram: @sesamo_alimentos</div>
               </Box>
             </Paper>
 
-            <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 1, mt: 2.5 }}>
+            <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 1, mt: 2.5, flexWrap: 'wrap' }}>
               <Typography variant="caption" sx={{ fontWeight: 800, color: '#64748b', textTransform: 'uppercase' }}>
                 Formato Impresora:
               </Typography>
               <Button
                 size="small"
+                variant={ticketWidth === '58mm' ? 'contained' : 'outlined'}
+                onClick={() => handleSelectTicketWidth('58mm')}
+                sx={{
+                  borderRadius: 2,
+                  fontWeight: 800,
+                  fontSize: '0.75rem',
+                  textTransform: 'none',
+                  bgcolor: ticketWidth === '58mm' ? '#1e290b' : 'transparent',
+                  color: ticketWidth === '58mm' ? '#ffffff' : '#334155',
+                }}
+              >
+                58mm (POS-58 Compacta)
+              </Button>
+              <Button
+                size="small"
                 variant={ticketWidth === '80mm' ? 'contained' : 'outlined'}
-                onClick={() => setTicketWidth('80mm')}
+                onClick={() => handleSelectTicketWidth('80mm')}
                 sx={{
                   borderRadius: 2,
                   fontWeight: 800,
@@ -597,18 +837,18 @@ export default function BillingModal({ open, onClose, order, table, onPaymentSuc
               </Button>
               <Button
                 size="small"
-                variant={ticketWidth === '58mm' ? 'contained' : 'outlined'}
-                onClick={() => setTicketWidth('58mm')}
+                variant={showTicketLogo ? 'contained' : 'outlined'}
+                onClick={handleToggleLogo}
                 sx={{
                   borderRadius: 2,
                   fontWeight: 800,
                   fontSize: '0.75rem',
                   textTransform: 'none',
-                  bgcolor: ticketWidth === '58mm' ? '#1e290b' : 'transparent',
-                  color: ticketWidth === '58mm' ? '#ffffff' : '#334155',
+                  bgcolor: showTicketLogo ? '#16a34a' : 'transparent',
+                  color: showTicketLogo ? '#ffffff' : '#334155',
                 }}
               >
-                58mm (Compacta)
+                {showTicketLogo ? '✓ Con Logo' : '✕ Sin Logo (Ahorro Papel)'}
               </Button>
             </Box>
 

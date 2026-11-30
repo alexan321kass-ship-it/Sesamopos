@@ -1,6 +1,7 @@
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { parseDateOrTimestamp } from './timeUtils';
+import { SESAMO_LOGO_DATA_URL } from '../assets/logoBase64';
 
 export interface ReportZOrderRow {
   orderNumber: string;
@@ -105,9 +106,12 @@ export function generateReportZPdf(data: ReportZPdfPayload): jsPDF {
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(12);
   doc.setTextColor(255, 255, 255);
-  doc.text('REPORTE Z FISCAL', pageWidth - margin - 6, y + 9, { align: 'right' });
+  doc.text('REPORTE Z FISCAL', pageWidth - margin - 6, y + 8, { align: 'right' });
   doc.setFontSize(9);
   doc.setTextColor(190, 242, 100);
+  try {
+    doc.addImage(SESAMO_LOGO_DATA_URL, 'PNG', pageWidth - margin - 35, y + 12, 30, 12);
+  } catch (e) {}
   doc.text(`N° ${data.reportNumber || 'Z-001'}`, pageWidth - margin - 6, y + 15, { align: 'right' });
   doc.setTextColor(255, 255, 255);
   doc.setFont('helvetica', 'normal');

@@ -36,6 +36,7 @@ import {
 } from '@mui/icons-material';
 import { mockApi } from '../services/mockApi';
 import { Product, Category, StoreSettings } from '../types';
+import { SESAMO_LOGO_DATA_URL } from '../assets/logoBase64';
 
 export default function PublicMenu() {
   const navigate = useNavigate();
@@ -147,7 +148,7 @@ export default function PublicMenu() {
             >
               <Box
                 component="img"
-                src="./logo.png"
+                src={SESAMO_LOGO_DATA_URL}
                 alt="Sésamo Alimentos"
                 sx={{
                   height: { xs: 44, sm: 52 },

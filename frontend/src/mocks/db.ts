@@ -1021,7 +1021,9 @@ export const mockSettings: StoreSettings = {
   phone: '',
   ticketFooter: '¡Gracias por su visita!',
   autoPrintReceipt: false,
-  logoUrl: ''
+  logoUrl: '',
+  ticketPaperWidth: '58mm',
+  ticketShowLogo: true
 };
 
 // RESERVAS Y RECETAS

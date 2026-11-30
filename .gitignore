@@ -13,8 +13,11 @@ frontend/.env.local
 
 # Build output
 backend/dist/
+frontend/dist/
 *.tsbuildinfo
 sesamo_hostgator.zip
+*.zip
+scratch/
 
 # Logs
 logs

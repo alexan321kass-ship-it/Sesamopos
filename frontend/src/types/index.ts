@@ -365,6 +365,8 @@ export interface StoreSettings {
   autoPrintReceipt: boolean;
   logoUrl?: string;
   name?: string;
+  ticketPaperWidth?: '58mm' | '80mm';
+  ticketShowLogo?: boolean;
 }
 
 // PHASE 4 - ADVANCED

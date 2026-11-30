@@ -14,7 +14,10 @@ import {
   Alert,
   Snackbar,
   Stack,
-  Chip
+  Chip,
+  FormControl,
+  InputLabel,
+  Select
 } from '@mui/material';
 import {
   Save as SaveIcon,
@@ -45,7 +48,9 @@ export default function SettingsScreen() {
     phone: '',
     ticketFooter: '',
     autoPrintReceipt: false,
-    logoUrl: ''
+    logoUrl: '',
+    ticketPaperWidth: '58mm',
+    ticketShowLogo: true
   });
 
   const [isLoading, setIsLoading] = useState(true);
@@ -385,7 +390,7 @@ export default function SettingsScreen() {
               />
             </Grid>
 
-            <Grid size={{ xs: 12, md: 6 }}>
+            <Grid size={{ xs: 12, md: 4 }}>
               <Box sx={{ p: 2, bgcolor: '#f8fafc', borderRadius: '14px', border: '1px solid #e2e8f0' }}>
                 <FormControlLabel
                   control={
@@ -402,12 +407,53 @@ export default function SettingsScreen() {
                         Impresión automática al cobrar
                       </Typography>
                       <Typography variant="caption" color="text.secondary">
-                        Lanza la ventana de impresión térmica inmediatamente después de liquidar una orden en POS.
+                        Lanza la ventana de impresión térmica inmediatamente al liquidar.
                       </Typography>
                     </Box>
                   }
                 />
               </Box>
+            </Grid>
+
+            <Grid size={{ xs: 12, md: 4 }}>
+              <Box sx={{ p: 2, bgcolor: '#f8fafc', borderRadius: '14px', border: '1px solid #e2e8f0' }}>
+                <FormControlLabel
+                  control={
+                    <Switch
+                      checked={formData.ticketShowLogo !== false}
+                      onChange={handleSwitchChange('ticketShowLogo')}
+                      disabled={isSaving}
+                      color="primary"
+                    />
+                  }
+                  label={
+                    <Box>
+                      <Typography variant="subtitle2" sx={{ fontWeight: 800, color: '#1e290b' }}>
+                        Imprimir Logo en el Ticket
+                      </Typography>
+                      <Typography variant="caption" color="text.secondary">
+                        Incluye el logo estilizado en la cabecera. Desactívalo para ahorrar papel.
+                      </Typography>
+                    </Box>
+                  }
+                />
+              </Box>
+            </Grid>
+
+            <Grid size={{ xs: 12, md: 4 }}>
+              <FormControl fullWidth disabled={isSaving}>
+                <InputLabel id="printer-width-label">Formato de Rollo / Impresora</InputLabel>
+                <Select
+                  labelId="printer-width-label"
+                  label="Formato de Rollo / Impresora"
+                  value={formData.ticketPaperWidth || '58mm'}
+                  onChange={(e: any) => setFormData(prev => ({ ...prev, ticketPaperWidth: e.target.value as '58mm' | '80mm' }))}
+                  sx={{ borderRadius: '12px', fontWeight: 700 }}
+                >
+                  <MenuItem value="58mm">58mm (POS-58 / Rollo Compacto)</MenuItem>
+                  <MenuItem value="80mm">80mm (POS-80 / Rollo Estándar)</MenuItem>
+                </Select>
+              </FormControl>
             </Grid>
           </Grid>
         </Paper>

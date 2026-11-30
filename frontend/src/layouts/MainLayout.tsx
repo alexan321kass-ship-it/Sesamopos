@@ -67,6 +67,7 @@ import {
 import { useAuthStore } from '../store/authStore';
 import { mockApi } from '../services/mockApi';
 import { InventoryItem } from '../types';
+import { SESAMO_LOGO_DATA_URL } from '../assets/logoBase64';
 
 const drawerWidth = 260;
 
@@ -393,7 +394,7 @@ export default function MainLayout() {
   const drawer = (
     <div>
       <Toolbar sx={{ gap: 1.5, py: 1 }}>
-        <Box component="img" src="./logo.png" alt="Sésamo Alimentos" sx={{ height: 60, width: 'auto' }} />
+        <Box component="img" src={SESAMO_LOGO_DATA_URL} alt="Sésamo Alimentos" sx={{ height: 50, width: 'auto' }} />
         <Box>
           <Typography variant="subtitle1" noWrap component="div" sx={{ fontWeight: 800, color: 'primary.main', lineHeight: 1.1 }}>
             Sésamo
