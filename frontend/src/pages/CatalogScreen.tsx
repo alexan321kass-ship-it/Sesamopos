@@ -1706,9 +1706,11 @@ export default function CatalogScreen() {
                 <TextField
                   fullWidth
                   size="small"
-                  label="Código SKU"
+                  label="Código SKU / Barras"
+                  placeholder="Escanea con pistola..."
                   value={productForm.sku}
                   onChange={e => setProductForm({ ...productForm, sku: e.target.value })}
+                  helperText="Puedes disparar con la pistola aquí"
                   slotProps={{
                     input: {
                       endAdornment: (

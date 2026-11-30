@@ -82,3 +82,61 @@ export const playOrderReadySound = () => {
     console.warn('No se pudo reproducir el sonido de pedido listo:', e);
   }
 };
+
+/**
+ * Beep nítido y rápido de caja registradora de supermercado al escanear con éxito un código de barras.
+ */
+export const playBarcodeScanSuccessSound = () => {
+  try {
+    const AudioContextClass = window.AudioContext || (window as any).webkitAudioContext;
+    if (!AudioContextClass) return;
+
+    const ctx = new AudioContextClass();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(1800, ctx.currentTime);
+    osc.frequency.exponentialRampToValueAtTime(2400, ctx.currentTime + 0.08);
+
+    gain.gain.setValueAtTime(0.25, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.09);
+
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+
+    osc.start(ctx.currentTime);
+    osc.stop(ctx.currentTime + 0.09);
+  } catch (e) {
+    console.warn('Audio barcode error:', e);
+  }
+};
+
+/**
+ * Tono de advertencia cuando un código de barras escaneado no existe en el catálogo.
+ */
+export const playBarcodeScanErrorSound = () => {
+  try {
+    const AudioContextClass = window.AudioContext || (window as any).webkitAudioContext;
+    if (!AudioContextClass) return;
+
+    const ctx = new AudioContextClass();
+    const playNote = (freq: number, start: number) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(freq, ctx.currentTime + start);
+      gain.gain.setValueAtTime(0.2, ctx.currentTime + start);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + start + 0.12);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(ctx.currentTime + start);
+      osc.stop(ctx.currentTime + start + 0.12);
+    };
+
+    playNote(300, 0);
+    playNote(220, 0.14);
+  } catch (e) {
+    console.warn('Audio barcode error:', e);
+  }
+};

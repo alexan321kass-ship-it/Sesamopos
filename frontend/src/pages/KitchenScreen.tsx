@@ -29,7 +29,6 @@ import {
   VolumeUp as SoundIcon,
   VolumeOff as MuteIcon,
   NotificationsActive as BellIcon,
-  LocalBar as BarIcon,
   TwoWheeler as DeliveryDiningIcon,
   LocalFireDepartment as FireIcon,
   CheckCircle as CheckCircleIcon,
@@ -40,6 +39,7 @@ import {
   History as HistoryIcon,
   Restore as ReopenIcon,
   Close as CloseIcon,
+  Liquor as BarIcon,
 } from '@mui/icons-material';
 import { mockApi } from '../services/mockApi';
 import { Order } from '../types';

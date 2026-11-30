@@ -23,7 +23,9 @@ import {
   Stack,
   InputAdornment,
   Tooltip,
-  Badge
+  Badge,
+  Snackbar,
+  Alert
 } from '@mui/material';
 import {
   Add as AddIcon,
@@ -47,8 +49,9 @@ import { usePosStore } from '../store/posStore';
 import { useAuthStore } from '../store/authStore';
 import { mockApi } from '../services/mockApi';
 import { Category, Product, OrderItemModifier, ModifierOption, ModifierGroup, Order, Table, Customer, InventoryItem, Recipe } from '../types';
-import { playKitchenBellSound } from '../utils/audioAlerts';
+import { playKitchenBellSound, playBarcodeScanSuccessSound, playBarcodeScanErrorSound } from '../utils/audioAlerts';
 import { isStoreProduct } from '../utils/productUtils';
+import { useBarcodeScanner } from '../utils/useBarcodeScanner';
 import BillingModal from '../components/BillingModal';
 
 const QUICK_KITCHEN_NOTES = [
@@ -132,6 +135,88 @@ export default function PosScreen() {
       mockApi.products.getByCategory(selectedCategoryId).then(setProducts);
     }
   }, [selectedCategoryId]);
+
+  // Notificación visual de lectura de código de barras
+  const [barcodeNotification, setBarcodeNotification] = useState<{
+    open: boolean;
+    message: string;
+    severity: 'success' | 'warning' | 'error';
+  }>({ open: false, message: '', severity: 'success' });
+
+  // Manejador del escáner de código de barras
+  const handleBarcodeScanned = (code: string) => {
+    const cleanCode = code.trim().toLowerCase();
+
+    // Buscar por SKU, ID o tags
+    const matchedProduct = products.find(p => {
+      const sku = (p.sku || '').trim().toLowerCase();
+      const id = String(p.id).trim().toLowerCase();
+      if (sku === cleanCode || id === cleanCode) return true;
+      if (Array.isArray(p.tags)) {
+        return p.tags.some(t => typeof t === 'string' && t.trim().toLowerCase() === cleanCode);
+      }
+      return false;
+    });
+
+    if (matchedProduct) {
+      if (!matchedProduct.isAvailable) {
+        playBarcodeScanErrorSound();
+        setBarcodeNotification({
+          open: true,
+          message: `El producto "${matchedProduct.name}" está marcado como AGOTADO.`,
+          severity: 'warning'
+        });
+        return;
+      }
+
+      // Si tiene modificadores obligatorios, abrimos el modal para configurarlos
+      const hasRequiredModifiers = Array.isArray(matchedProduct.modifiers) &&
+        matchedProduct.modifiers.some(m => m.isRequired && Array.isArray(m.options) && m.options.length > 0);
+
+      if (hasRequiredModifiers) {
+        playBarcodeScanSuccessSound();
+        setSelectedProduct(matchedProduct);
+        setSelectedModifiers([]);
+        setProductNotes('');
+        setBarcodeNotification({
+          open: true,
+          message: `Selecciona las opciones para "${matchedProduct.name}"`,
+          severity: 'success'
+        });
+        return;
+      }
+
+      // Si ya está en la comanda (sin modificadores), incrementamos cantidad
+      const existingItem = posStore.items.find(
+        i => i.productId === matchedProduct.id && (!i.modifiers || i.modifiers.length === 0)
+      );
+
+      if (existingItem) {
+        posStore.updateQuantity(existingItem.id, existingItem.quantity + 1);
+      } else {
+        posStore.addItem(matchedProduct, 1, []);
+      }
+
+      playBarcodeScanSuccessSound();
+      setBarcodeNotification({
+        open: true,
+        message: `✓ "${matchedProduct.name}" agregado (+1)`,
+        severity: 'success'
+      });
+    } else {
+      playBarcodeScanErrorSound();
+      setBarcodeNotification({
+        open: true,
+        message: `⚠️ Código de barras "${code}" no encontrado en el menú.`,
+        severity: 'error'
+      });
+    }
+  };
+
+  useBarcodeScanner({
+    onScan: handleBarcodeScanned,
+    enabled: !billingModalOpen && !deliveryModalOpen && !tableSelectModalOpen
+  });
 
   const loadData = async () => {
     const [cats, tbls, custList, invList, recList] = await Promise.all([
@@ -690,7 +775,7 @@ export default function PosScreen() {
             <TextField
               size="small"
               fullWidth
-              placeholder="Buscar por nombre, código SKU o ingrediente..."
+              placeholder="Buscar por nombre, o disparar pistola de código de barras..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               slotProps={{
@@ -2467,6 +2552,29 @@ export default function PosScreen() {
           </Stack>
         </DialogActions>
       </Dialog>
+      {/* Alerta / Toast de lectura de código de barras */}
+      <Snackbar
+        open={barcodeNotification.open}
+        autoHideDuration={2400}
+        onClose={() => setBarcodeNotification(prev => ({ ...prev, open: false }))}
+        anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
+      >
+        <Alert
+          onClose={() => setBarcodeNotification(prev => ({ ...prev, open: false }))}
+          severity={barcodeNotification.severity}
+          variant="filled"
+          sx={{
+            fontWeight: 800,
+            borderRadius: '14px',
+            boxShadow: '0 8px 24px rgba(0,0,0,0.3)',
+            fontSize: '0.9rem',
+            px: 2.5,
+            py: 1
+          }}
+        >
+          {barcodeNotification.message}
+        </Alert>
+      </Snackbar>
     </Box>
   );
 }
