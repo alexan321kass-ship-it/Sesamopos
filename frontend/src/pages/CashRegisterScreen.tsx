@@ -653,14 +653,14 @@ export default function CashRegisterScreen() {
             sx={{
               width: 52,
               height: 52,
-              borderRadius: 3,
+              borderRadius: '16px',
               bgcolor: currentRegister ? '#1e290b' : '#fef2f2',
               color: currentRegister ? '#84cc16' : '#dc2626',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              boxShadow: currentRegister ? '0 8px 20px rgba(30, 41, 11, 0.25)' : 'none',
-              border: currentRegister ? 'none' : '2px solid #fecaca',
+              boxShadow: currentRegister ? '0 8px 24px -4px rgba(30, 41, 11, 0.28)' : 'none',
+              border: currentRegister ? '1.5px solid rgba(132, 204, 22, 0.3)' : '2px solid #fecaca',
               flexShrink: 0,
             }}
           >
@@ -668,53 +668,77 @@ export default function CashRegisterScreen() {
           </Box>
           <Box>
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.2, flexWrap: 'wrap' }}>
-              <Typography variant="h5" sx={{ fontWeight: 900, color: '#1e290b', letterSpacing: -0.5 }}>
+              <Typography variant="h5" sx={{ fontWeight: 900, color: '#1e290b', letterSpacing: -0.5, fontSize: { xs: '1.35rem', md: '1.6rem' } }}>
                 Caja & Arqueo de Turno
               </Typography>
               <Chip
                 label={currentRegister ? 'TURNO ACTIVO' : 'CAJA CERRADA'}
                 size="small"
-                icon={<Box sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: currentRegister ? '#22c55e' : '#ef4444', ml: '6px !important' }} />}
+                icon={
+                  <Box
+                    sx={{
+                      width: 8,
+                      height: 8,
+                      borderRadius: '50%',
+                      bgcolor: currentRegister ? '#22c55e' : '#ef4444',
+                      ml: '6px !important',
+                      boxShadow: currentRegister ? '0 0 8px #22c55e' : 'none',
+                    }}
+                  />
+                }
                 sx={{
                   bgcolor: currentRegister ? '#f0fdf4' : '#fef2f2',
                   color: currentRegister ? '#15803d' : '#b91c1c',
-                  fontWeight: 800,
-                  fontSize: '0.7rem',
-                  height: 24,
-                  border: `1px solid ${currentRegister ? '#bbf7d0' : '#fecaca'}`,
+                  fontWeight: 900,
+                  fontSize: '0.72rem',
+                  height: 26,
+                  borderRadius: '8px',
+                  border: `1.5px solid ${currentRegister ? '#bbf7d0' : '#fecaca'}`,
                 }}
               />
               {currentRegister && (
                 <Chip
-                  icon={<TimeIcon sx={{ fontSize: '14px !important', color: '#64748b' }} />}
+                  icon={<TimeIcon sx={{ fontSize: '14px !important', color: '#475569' }} />}
                   label={shiftDurationString}
                   size="small"
-                  variant="outlined"
-                  sx={{ fontWeight: 700, borderColor: '#e2e8f0', color: '#475569', height: 24, bgcolor: '#ffffff' }}
+                  sx={{
+                    fontWeight: 800,
+                    color: '#334155',
+                    height: 26,
+                    bgcolor: '#f8fafc',
+                    borderRadius: '8px',
+                    border: '1px solid #e2e8f0',
+                    fontSize: '0.74rem',
+                  }}
                 />
               )}
             </Box>
-            <Typography variant="body2" color="text.secondary" sx={{ mt: 0.4 }}>
-              Cajero responsable: <strong>{currentRegister?.openedBy || user?.name || 'Laura Gómez'}</strong> • Sésamo POS Punto de Venta
+            <Typography variant="body2" sx={{ color: '#64748b', mt: 0.5, fontSize: '0.85rem' }}>
+              Cajero responsable: <strong style={{ color: '#0f172a' }}>{currentRegister?.openedBy || user?.name || 'Administrador'}</strong> • Sésamo POS Punto de Venta
             </Typography>
           </Box>
         </Box>
 
         {/* Action Buttons Toolbar */}
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.2, flexWrap: 'wrap' }}>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
           <Button
             variant="outlined"
             size="small"
-            startIcon={<RefreshIcon sx={{ fontSize: 18 }} />}
+            startIcon={<RefreshIcon sx={{ fontSize: 17 }} />}
             onClick={() => loadData(true)}
             sx={{
               borderColor: '#e2e8f0',
               color: '#475569',
-              fontWeight: 700,
-              borderRadius: 2,
+              fontWeight: 800,
+              fontSize: '0.78rem',
+              textTransform: 'none',
+              borderRadius: '12px',
               px: 1.8,
-              py: 0.9,
+              py: 0.8,
               bgcolor: '#ffffff',
+              border: '1.5px solid #e2e8f0',
+              boxShadow: '0 1px 3px rgba(0,0,0,0.02)',
+              transition: 'all 0.2s',
               '&:hover': { bgcolor: '#f8fafc', borderColor: '#cbd5e1' },
             }}
           >
@@ -726,21 +750,25 @@ export default function CashRegisterScreen() {
               <Button
                 variant="outlined"
                 size="small"
-                color="error"
-                startIcon={<RemoveIcon sx={{ fontSize: 18 }} />}
+                startIcon={<RemoveIcon sx={{ fontSize: 17, color: '#dc2626' }} />}
                 onClick={() => {
                   setMovementType('GASTO');
                   setMovementDialogOpen(true);
                 }}
                 sx={{
                   fontWeight: 800,
-                  borderRadius: 2,
+                  fontSize: '0.78rem',
+                  textTransform: 'none',
+                  borderRadius: '12px',
                   px: 1.8,
-                  py: 0.9,
-                  bgcolor: '#ffffff',
-                  borderColor: '#fca5a5',
+                  py: 0.8,
+                  bgcolor: '#fff5f5',
+                  borderColor: '#fecaca',
+                  border: '1.5px solid #fecaca',
                   color: '#dc2626',
-                  '&:hover': { bgcolor: '#fef2f2', borderColor: '#ef4444' },
+                  boxShadow: '0 1px 3px rgba(220, 38, 38, 0.04)',
+                  transition: 'all 0.2s',
+                  '&:hover': { bgcolor: '#fee2e2', borderColor: '#f87171' },
                 }}
               >
                 Gasto Menor
@@ -748,20 +776,25 @@ export default function CashRegisterScreen() {
               <Button
                 variant="outlined"
                 size="small"
-                startIcon={<AddIcon sx={{ fontSize: 18 }} />}
+                startIcon={<AddIcon sx={{ fontSize: 17, color: '#16a34a' }} />}
                 onClick={() => {
                   setMovementType('INGRESO');
                   setMovementDialogOpen(true);
                 }}
                 sx={{
                   fontWeight: 800,
-                  borderRadius: 2,
+                  fontSize: '0.78rem',
+                  textTransform: 'none',
+                  borderRadius: '12px',
                   px: 1.8,
-                  py: 0.9,
-                  bgcolor: '#ffffff',
-                  borderColor: '#bef264',
-                  color: '#4d7c0f',
-                  '&:hover': { bgcolor: '#f7fee7', borderColor: '#84cc16' },
+                  py: 0.8,
+                  bgcolor: '#f0fdf4',
+                  borderColor: '#bbf7d0',
+                  border: '1.5px solid #bbf7d0',
+                  color: '#15803d',
+                  boxShadow: '0 1px 3px rgba(22, 163, 74, 0.04)',
+                  transition: 'all 0.2s',
+                  '&:hover': { bgcolor: '#dcfce7', borderColor: '#86efac' },
                 }}
               >
                 Ingreso Extra
@@ -769,17 +802,22 @@ export default function CashRegisterScreen() {
               <Button
                 variant="outlined"
                 size="small"
-                startIcon={<PdfIcon sx={{ fontSize: 18 }} />}
+                startIcon={<PdfIcon sx={{ fontSize: 17, color: '#0284c7' }} />}
                 onClick={handleDownloadCurrentZPdf}
                 sx={{
                   fontWeight: 800,
-                  borderRadius: 2,
+                  fontSize: '0.78rem',
+                  textTransform: 'none',
+                  borderRadius: '12px',
                   px: 1.8,
-                  py: 0.9,
-                  bgcolor: '#ffffff',
-                  borderColor: '#0284c7',
+                  py: 0.8,
+                  bgcolor: '#f0f9ff',
+                  borderColor: '#bae6fd',
+                  border: '1.5px solid #bae6fd',
                   color: '#0284c7',
-                  '&:hover': { bgcolor: '#f0f9ff', borderColor: '#0369a1' },
+                  boxShadow: '0 1px 3px rgba(2, 132, 199, 0.04)',
+                  transition: 'all 0.2s',
+                  '&:hover': { bgcolor: '#e0f2fe', borderColor: '#7dd3fc' },
                 }}
               >
                 Descargar Reporte Z (PDF)
@@ -787,7 +825,7 @@ export default function CashRegisterScreen() {
               <Button
                 variant="contained"
                 size="small"
-                startIcon={<LockIcon sx={{ fontSize: 18 }} />}
+                startIcon={<LockIcon sx={{ fontSize: 17 }} />}
                 onClick={() => {
                   setCountedCash(0);
                   setShowDenomCalc(true);
@@ -795,13 +833,21 @@ export default function CashRegisterScreen() {
                 }}
                 sx={{
                   fontWeight: 900,
-                  borderRadius: 2,
-                  px: 2.2,
-                  py: 0.9,
-                  bgcolor: '#dc2626',
+                  fontSize: '0.8rem',
+                  textTransform: 'none',
+                  borderRadius: '12px',
+                  px: 2.4,
+                  py: 0.85,
+                  background: 'linear-gradient(135deg, #dc2626 0%, #b91c1c 100%)',
                   color: '#ffffff',
-                  boxShadow: '0 4px 14px rgba(220, 38, 38, 0.25)',
-                  '&:hover': { bgcolor: '#b91c1c', boxShadow: '0 6px 18px rgba(220, 38, 38, 0.35)' },
+                  border: 'none',
+                  boxShadow: '0 4px 16px rgba(220, 38, 38, 0.3)',
+                  transition: 'all 0.2s',
+                  '&:hover': {
+                    background: 'linear-gradient(135deg, #b91c1c 0%, #991b1b 100%)',
+                    boxShadow: '0 6px 20px rgba(220, 38, 38, 0.4)',
+                    transform: 'translateY(-1px)',
+                  },
                 }}
               >
                 Arqueo Z & Cerrar Turno
@@ -814,14 +860,16 @@ export default function CashRegisterScreen() {
               startIcon={<LockOpenIcon sx={{ fontSize: 18 }} />}
               onClick={() => setOpenRegisterDialogOpen(true)}
               sx={{
-                bgcolor: '#65a30d',
-                '&:hover': { bgcolor: '#4d7c0f' },
+                background: 'linear-gradient(135deg, #65a30d 0%, #4d7c0f 100%)',
+                '&:hover': { background: 'linear-gradient(135deg, #4d7c0f 0%, #3f6212 100%)', transform: 'translateY(-1px)' },
                 color: '#ffffff',
                 fontWeight: 900,
-                borderRadius: 2,
-                px: 2.5,
+                fontSize: '0.82rem',
+                textTransform: 'none',
+                borderRadius: '12px',
+                px: 2.8,
                 py: 0.9,
-                boxShadow: '0 4px 14px rgba(101, 163, 13, 0.35)',
+                boxShadow: '0 4px 16px rgba(101, 163, 13, 0.35)',
               }}
             >
               Abrir Caja e Iniciar Turno
@@ -897,7 +945,7 @@ export default function CashRegisterScreen() {
       {/* ═══════════════════════════════════════════════════════════ */}
       {currentRegister && (
         <>
-          <Grid container spacing={2} sx={{ mb: 3 }}>
+          <Grid container spacing={2.5} sx={{ mb: 3.5 }}>
             {/* ROW 1: Core Financial Balances (4 balanced cards - 3 cols each = 12 cols) */}
 
             {/* KPI 1: Efectivo Físico Esperado en Gaveta (HERO CARD) */}
@@ -910,34 +958,71 @@ export default function CashRegisterScreen() {
                   display: 'flex',
                   flexDirection: 'column',
                   justifyContent: 'space-between',
-                  borderRadius: 3,
-                  border: '2px solid #f97316',
-                  background: 'linear-gradient(135deg, #ffffff 0%, #fff7ed 100%)',
-                  boxShadow: '0 4px 16px rgba(249, 115, 22, 0.08)',
-                  transition: 'all 0.2s ease',
+                  borderRadius: '20px',
+                  border: '1.5px solid #fed7aa',
+                  background: 'linear-gradient(180deg, #fffaf5 0%, #ffffff 100%)',
+                  boxShadow: '0 4px 20px -4px rgba(249, 115, 22, 0.12)',
+                  position: 'relative',
+                  overflow: 'hidden',
+                  transition: 'all 0.25s cubic-bezier(0.4, 0, 0.2, 1)',
                   '&:hover': {
-                    transform: 'translateY(-2px)',
-                    boxShadow: '0 6px 20px rgba(249, 115, 22, 0.16)',
+                    transform: 'translateY(-3px)',
+                    borderColor: '#f97316',
+                    boxShadow: '0 12px 28px -6px rgba(249, 115, 22, 0.22)',
                   },
                 }}
               >
+                <Box
+                  sx={{
+                    position: 'absolute',
+                    top: 0,
+                    left: 0,
+                    right: 0,
+                    height: '4px',
+                    background: 'linear-gradient(90deg, #ea580c 0%, #f97316 100%)',
+                  }}
+                />
                 <Box>
-                  <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 1 }}>
-                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                      <Box sx={{ width: 30, height: 30, borderRadius: '50%', bgcolor: '#ffedd5', color: '#ea580c', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                        <CalculateIcon sx={{ fontSize: 17 }} />
+                  <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 1.5 }}>
+                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.2 }}>
+                      <Box
+                        sx={{
+                          width: 36,
+                          height: 36,
+                          borderRadius: '10px',
+                          bgcolor: '#ffedd5',
+                          color: '#ea580c',
+                          border: '1px solid #fed7aa',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                        }}
+                      >
+                        <CalculateIcon sx={{ fontSize: 19 }} />
                       </Box>
                       <Typography variant="caption" sx={{ fontWeight: 900, color: '#c2410c', textTransform: 'uppercase', letterSpacing: 0.5, fontSize: '0.72rem' }}>
                         Efectivo en Gaveta
                       </Typography>
                     </Box>
-                    <Chip label="EN CAJA" size="small" sx={{ height: 20, fontSize: '0.65rem', fontWeight: 900, bgcolor: '#ea580c', color: '#ffffff' }} />
+                    <Chip
+                      label="EN CAJA"
+                      size="small"
+                      sx={{
+                        height: 22,
+                        fontSize: '0.65rem',
+                        fontWeight: 900,
+                        bgcolor: '#ea580c',
+                        color: '#ffffff',
+                        borderRadius: '8px',
+                        boxShadow: '0 2px 6px rgba(234, 88, 12, 0.25)',
+                      }}
+                    />
                   </Box>
-                  <Typography variant="h4" sx={{ fontWeight: 900, color: '#9a3412', mb: 0.5, letterSpacing: -0.5 }}>
+                  <Typography variant="h4" sx={{ fontWeight: 900, color: '#7c2d12', mb: 0.5, letterSpacing: -0.8, fontSize: { xs: '1.75rem', sm: '1.95rem' } }}>
                     ${expectedCashInBox.toLocaleString()}
                   </Typography>
                 </Box>
-                <Typography variant="caption" sx={{ fontWeight: 700, color: '#c2410c' }}>
+                <Typography variant="caption" sx={{ fontWeight: 700, color: '#c2410c', fontSize: '0.75rem' }}>
                   Físico esperado que debe haber en caja
                 </Typography>
               </Paper>
@@ -953,40 +1038,84 @@ export default function CashRegisterScreen() {
                   display: 'flex',
                   flexDirection: 'column',
                   justifyContent: 'space-between',
-                  borderRadius: 3,
-                  border: '1px solid #e2e8f0',
-                  bgcolor: '#ffffff',
-                  boxShadow: '0 2px 8px rgba(0,0,0,0.02)',
-                  transition: 'all 0.2s ease',
-                  '&:hover': { borderColor: '#86efac', transform: 'translateY(-2px)' },
+                  borderRadius: '20px',
+                  border: '1.5px solid #e2e8f0',
+                  background: 'linear-gradient(180deg, #fafffa 0%, #ffffff 100%)',
+                  boxShadow: '0 4px 20px -4px rgba(0,0,0,0.04)',
+                  position: 'relative',
+                  overflow: 'hidden',
+                  transition: 'all 0.25s cubic-bezier(0.4, 0, 0.2, 1)',
+                  '&:hover': {
+                    borderColor: '#86efac',
+                    transform: 'translateY(-3px)',
+                    boxShadow: '0 12px 28px -6px rgba(22, 163, 74, 0.15)',
+                  },
                 }}
               >
+                <Box
+                  sx={{
+                    position: 'absolute',
+                    top: 0,
+                    left: 0,
+                    right: 0,
+                    height: '4px',
+                    background: 'linear-gradient(90deg, #15803d 0%, #22c55e 100%)',
+                  }}
+                />
                 <Box>
-                  <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 1 }}>
-                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                      <Box sx={{ width: 30, height: 30, borderRadius: '50%', bgcolor: '#dcfce7', color: '#16a34a', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                        <MoneyIcon sx={{ fontSize: 17 }} />
+                  <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 1.5 }}>
+                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.2 }}>
+                      <Box
+                        sx={{
+                          width: 36,
+                          height: 36,
+                          borderRadius: '10px',
+                          bgcolor: '#dcfce7',
+                          color: '#16a34a',
+                          border: '1px solid #bbf7d0',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                        }}
+                      >
+                        <MoneyIcon sx={{ fontSize: 19 }} />
                       </Box>
                       <Typography variant="caption" sx={{ fontWeight: 800, color: '#166534', textTransform: 'uppercase', letterSpacing: 0.5, fontSize: '0.72rem' }}>
                         Ventas del Turno
                       </Typography>
                     </Box>
-                    <Chip label={`${paidOrders.length + completedDeliveries.length} pedidos`} size="small" sx={{ height: 20, fontSize: '0.65rem', fontWeight: 800, bgcolor: '#dcfce7', color: '#15803d' }} />
+                    <Chip
+                      label={`${paidOrders.length + completedDeliveries.length} pedidos`}
+                      size="small"
+                      sx={{
+                        height: 22,
+                        fontSize: '0.68rem',
+                        fontWeight: 800,
+                        bgcolor: '#ecfdf5',
+                        color: '#15803d',
+                        borderRadius: '8px',
+                        border: '1px solid #a7f3d0',
+                      }}
+                    />
                   </Box>
-                  <Typography variant="h4" sx={{ fontWeight: 900, color: '#15803d', mb: 0.5, letterSpacing: -0.5 }}>
+                  <Typography variant="h4" sx={{ fontWeight: 900, color: '#14532d', mb: 0.5, letterSpacing: -0.8, fontSize: { xs: '1.75rem', sm: '1.95rem' } }}>
                     ${totalTurnoSales.toLocaleString()}
                   </Typography>
                 </Box>
-                <Typography variant="caption" color="text.secondary">
+                <Typography variant="caption" sx={{ color: '#64748b', fontWeight: 600, fontSize: '0.73rem' }}>
                   {paidOrders.length} salón • {completedDeliveries.length} domicilios
                 </Typography>
-                <Box sx={{ mt: 0.8, pt: 0.8, borderTop: '1px dashed #e2e8f0', display: 'flex', justifyContent: 'space-between', fontSize: '0.72rem' }}>
-                  <Typography variant="caption" sx={{ fontWeight: 800, color: '#166534' }}>
-                    🍽️ Rest: ${restaurantSalesTotal.toLocaleString()}
-                  </Typography>
-                  <Typography variant="caption" sx={{ fontWeight: 800, color: '#b45309' }}>
-                    🛒 Tienda: ${storeSalesTotal.toLocaleString()}
-                  </Typography>
+                <Box sx={{ mt: 1, pt: 1, borderTop: '1px solid #f1f5f9', display: 'flex', justifyContent: 'space-between', gap: 1 }}>
+                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, bgcolor: '#f0fdf4', px: 1, py: 0.35, borderRadius: '6px', border: '1px solid #dcfce7' }}>
+                    <Typography variant="caption" sx={{ fontWeight: 800, color: '#166534', fontSize: '0.71rem' }}>
+                      🍽️ Rest: ${restaurantSalesTotal.toLocaleString()}
+                    </Typography>
+                  </Box>
+                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, bgcolor: '#fffbeb', px: 1, py: 0.35, borderRadius: '6px', border: '1px solid #fef3c7' }}>
+                    <Typography variant="caption" sx={{ fontWeight: 800, color: '#b45309', fontSize: '0.71rem' }}>
+                      🛒 Tienda: ${storeSalesTotal.toLocaleString()}
+                    </Typography>
+                  </Box>
                 </Box>
               </Paper>
             </Grid>
@@ -1002,40 +1131,88 @@ export default function CashRegisterScreen() {
                   display: 'flex',
                   flexDirection: 'column',
                   justifyContent: 'space-between',
-                  borderRadius: 3,
-                  border: requestedBillsCount > 0 ? '2px solid #ea580c' : '1px solid #e2e8f0',
-                  bgcolor: requestedBillsCount > 0 ? '#fff7ed' : '#ffffff',
-                  boxShadow: requestedBillsCount > 0 ? '0 4px 14px rgba(234, 88, 12, 0.12)' : '0 2px 8px rgba(0,0,0,0.02)',
+                  borderRadius: '20px',
+                  border: requestedBillsCount > 0 ? '1.5px solid #fdba74' : '1.5px solid #e2e8f0',
+                  background: requestedBillsCount > 0 ? 'linear-gradient(180deg, #fff7ed 0%, #ffffff 100%)' : '#ffffff',
+                  boxShadow: requestedBillsCount > 0 ? '0 4px 20px -4px rgba(234, 88, 12, 0.14)' : '0 4px 20px -4px rgba(0,0,0,0.04)',
                   cursor: 'pointer',
-                  transition: 'all 0.2s ease',
+                  position: 'relative',
+                  overflow: 'hidden',
+                  transition: 'all 0.25s cubic-bezier(0.4, 0, 0.2, 1)',
                   '&:hover': {
                     borderColor: '#ea580c',
-                    transform: 'translateY(-2px)',
-                    boxShadow: '0 6px 18px rgba(234, 88, 12, 0.15)',
+                    transform: 'translateY(-3px)',
+                    boxShadow: '0 12px 28px -6px rgba(234, 88, 12, 0.18)',
                   },
                 }}
               >
+                <Box
+                  sx={{
+                    position: 'absolute',
+                    top: 0,
+                    left: 0,
+                    right: 0,
+                    height: '4px',
+                    background: requestedBillsCount > 0 ? 'linear-gradient(90deg, #ea580c 0%, #f97316 100%)' : 'linear-gradient(90deg, #64748b 0%, #94a3b8 100%)',
+                  }}
+                />
                 <Box>
-                  <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 1 }}>
-                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                      <Box sx={{ width: 30, height: 30, borderRadius: '50%', bgcolor: requestedBillsCount > 0 ? '#fed7aa' : '#f1f5f9', color: requestedBillsCount > 0 ? '#ea580c' : '#64748b', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                        {requestedBillsCount > 0 ? <AlertBellIcon sx={{ fontSize: 17 }} /> : <ReceiptIcon sx={{ fontSize: 17 }} />}
+                  <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 1.5 }}>
+                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.2 }}>
+                      <Box
+                        sx={{
+                          width: 36,
+                          height: 36,
+                          borderRadius: '10px',
+                          bgcolor: requestedBillsCount > 0 ? '#fed7aa' : '#f1f5f9',
+                          color: requestedBillsCount > 0 ? '#ea580c' : '#64748b',
+                          border: requestedBillsCount > 0 ? '1px solid #fdba74' : '1px solid #e2e8f0',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                        }}
+                      >
+                        {requestedBillsCount > 0 ? <AlertBellIcon sx={{ fontSize: 19 }} /> : <ReceiptIcon sx={{ fontSize: 19 }} />}
                       </Box>
                       <Typography variant="caption" sx={{ fontWeight: 800, color: requestedBillsCount > 0 ? '#c2410c' : '#475569', textTransform: 'uppercase', letterSpacing: 0.5, fontSize: '0.72rem' }}>
                         Por Cobrar (Salón)
                       </Typography>
                     </Box>
                     {requestedBillsCount > 0 ? (
-                      <Chip label={`${requestedBillsCount} en caja`} size="small" sx={{ height: 20, fontSize: '0.65rem', fontWeight: 900, bgcolor: '#ea580c', color: '#ffffff' }} />
+                      <Chip
+                        label={`${requestedBillsCount} en caja`}
+                        size="small"
+                        sx={{
+                          height: 22,
+                          fontSize: '0.65rem',
+                          fontWeight: 900,
+                          bgcolor: '#ea580c',
+                          color: '#ffffff',
+                          borderRadius: '8px',
+                          boxShadow: '0 2px 6px rgba(234, 88, 12, 0.25)',
+                        }}
+                      />
                     ) : (
-                      <Chip label={`${pendingAccounts.length} mesas`} size="small" sx={{ height: 20, fontSize: '0.65rem', fontWeight: 700, bgcolor: '#f1f5f9', color: '#64748b' }} />
+                      <Chip
+                        label={`${pendingAccounts.length} mesas`}
+                        size="small"
+                        sx={{
+                          height: 22,
+                          fontSize: '0.68rem',
+                          fontWeight: 700,
+                          bgcolor: '#f1f5f9',
+                          color: '#64748b',
+                          borderRadius: '8px',
+                          border: '1px solid #e2e8f0',
+                        }}
+                      />
                     )}
                   </Box>
-                  <Typography variant="h4" sx={{ fontWeight: 900, color: requestedBillsCount > 0 ? '#c2410c' : '#1e293b', mb: 0.5, letterSpacing: -0.5 }}>
+                  <Typography variant="h4" sx={{ fontWeight: 900, color: requestedBillsCount > 0 ? '#c2410c' : '#0f172a', mb: 0.5, letterSpacing: -0.8, fontSize: { xs: '1.75rem', sm: '1.95rem' } }}>
                     ${pendingTotalVolume.toLocaleString()}
                   </Typography>
                 </Box>
-                <Typography variant="caption" sx={{ fontWeight: 700, color: requestedBillsCount > 0 ? '#ea580c' : '#64748b' }}>
+                <Typography variant="caption" sx={{ fontWeight: 700, color: requestedBillsCount > 0 ? '#ea580c' : '#64748b', fontSize: '0.74rem' }}>
                   {requestedBillsCount > 0 ? '⚠️ Cuentas listas para cobrar →' : 'Ver mesas activas →'}
                 </Typography>
               </Paper>
@@ -1051,31 +1228,71 @@ export default function CashRegisterScreen() {
                   display: 'flex',
                   flexDirection: 'column',
                   justifyContent: 'space-between',
-                  borderRadius: 3,
-                  border: '1px solid #e2e8f0',
-                  bgcolor: '#ffffff',
-                  boxShadow: '0 2px 8px rgba(0,0,0,0.02)',
-                  transition: 'all 0.2s ease',
-                  '&:hover': { borderColor: '#c4b5fd', transform: 'translateY(-2px)' },
+                  borderRadius: '20px',
+                  border: '1.5px solid #e2e8f0',
+                  background: 'linear-gradient(180deg, #fbfaff 0%, #ffffff 100%)',
+                  boxShadow: '0 4px 20px -4px rgba(124, 58, 237, 0.04)',
+                  position: 'relative',
+                  overflow: 'hidden',
+                  transition: 'all 0.25s cubic-bezier(0.4, 0, 0.2, 1)',
+                  '&:hover': {
+                    borderColor: '#c4b5fd',
+                    transform: 'translateY(-3px)',
+                    boxShadow: '0 12px 28px -6px rgba(124, 58, 237, 0.16)',
+                  },
                 }}
               >
+                <Box
+                  sx={{
+                    position: 'absolute',
+                    top: 0,
+                    left: 0,
+                    right: 0,
+                    height: '4px',
+                    background: 'linear-gradient(90deg, #7c3aed 0%, #a855f7 100%)',
+                  }}
+                />
                 <Box>
-                  <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 1 }}>
-                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                      <Box sx={{ width: 30, height: 30, borderRadius: '50%', bgcolor: '#ede9fe', color: '#7c3aed', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                        <CardIcon sx={{ fontSize: 17 }} />
+                  <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 1.5 }}>
+                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.2 }}>
+                      <Box
+                        sx={{
+                          width: 36,
+                          height: 36,
+                          borderRadius: '10px',
+                          bgcolor: '#ede9fe',
+                          color: '#7c3aed',
+                          border: '1px solid #ddd6fe',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                        }}
+                      >
+                        <CardIcon sx={{ fontSize: 19 }} />
                       </Box>
                       <Typography variant="caption" sx={{ fontWeight: 800, color: '#6d28d9', textTransform: 'uppercase', letterSpacing: 0.5, fontSize: '0.72rem' }}>
                         Tarjeta / Digital
                       </Typography>
                     </Box>
-                    <Chip label="DATÁFONO / NEQUI" size="small" sx={{ height: 20, fontSize: '0.62rem', fontWeight: 800, bgcolor: '#f5f3ff', color: '#7c3aed' }} />
+                    <Chip
+                      label="DATÁFONO / NEQUI"
+                      size="small"
+                      sx={{
+                        height: 22,
+                        fontSize: '0.62rem',
+                        fontWeight: 800,
+                        bgcolor: '#f5f3ff',
+                        color: '#7c3aed',
+                        borderRadius: '8px',
+                        border: '1px solid #ddd6fe',
+                      }}
+                    />
                   </Box>
-                  <Typography variant="h4" sx={{ fontWeight: 900, color: '#7c3aed', mb: 0.5, letterSpacing: -0.5 }}>
+                  <Typography variant="h4" sx={{ fontWeight: 900, color: '#581c87', mb: 0.5, letterSpacing: -0.8, fontSize: { xs: '1.75rem', sm: '1.95rem' } }}>
                     ${cardDigitalSales.toLocaleString()}
                   </Typography>
                 </Box>
-                <Typography variant="caption" color="text.secondary">
+                <Typography variant="caption" sx={{ color: '#64748b', fontWeight: 600, fontSize: '0.74rem' }}>
                   Comprobantes bancarios y transferencias
                 </Typography>
               </Paper>
@@ -1093,31 +1310,71 @@ export default function CashRegisterScreen() {
                   display: 'flex',
                   flexDirection: 'column',
                   justifyContent: 'space-between',
-                  borderRadius: 3,
-                  border: '1px solid #e2e8f0',
-                  bgcolor: '#ffffff',
-                  boxShadow: '0 2px 8px rgba(0,0,0,0.02)',
-                  transition: 'all 0.2s ease',
-                  '&:hover': { borderColor: '#7dd3fc', transform: 'translateY(-2px)' },
+                  borderRadius: '20px',
+                  border: '1.5px solid #e2e8f0',
+                  background: 'linear-gradient(180deg, #f8fcff 0%, #ffffff 100%)',
+                  boxShadow: '0 4px 20px -4px rgba(2, 132, 199, 0.04)',
+                  position: 'relative',
+                  overflow: 'hidden',
+                  transition: 'all 0.25s cubic-bezier(0.4, 0, 0.2, 1)',
+                  '&:hover': {
+                    borderColor: '#7dd3fc',
+                    transform: 'translateY(-3px)',
+                    boxShadow: '0 12px 28px -6px rgba(2, 132, 199, 0.14)',
+                  },
                 }}
               >
+                <Box
+                  sx={{
+                    position: 'absolute',
+                    top: 0,
+                    left: 0,
+                    right: 0,
+                    height: '4px',
+                    background: 'linear-gradient(90deg, #0284c7 0%, #38bdf8 100%)',
+                  }}
+                />
                 <Box>
-                  <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 1 }}>
-                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                      <Box sx={{ width: 28, height: 28, borderRadius: '50%', bgcolor: '#e0f2fe', color: '#0284c7', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                        <WalletIcon sx={{ fontSize: 16 }} />
+                  <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 1.5 }}>
+                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.2 }}>
+                      <Box
+                        sx={{
+                          width: 34,
+                          height: 34,
+                          borderRadius: '10px',
+                          bgcolor: '#e0f2fe',
+                          color: '#0284c7',
+                          border: '1px solid #bae6fd',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                        }}
+                      >
+                        <WalletIcon sx={{ fontSize: 18 }} />
                       </Box>
-                      <Typography variant="caption" sx={{ fontWeight: 800, color: '#0369a1', textTransform: 'uppercase', letterSpacing: 0.5, fontSize: '0.7rem' }}>
+                      <Typography variant="caption" sx={{ fontWeight: 800, color: '#0369a1', textTransform: 'uppercase', letterSpacing: 0.5, fontSize: '0.72rem' }}>
                         Base Inicial
                       </Typography>
                     </Box>
-                    <Chip label="FONDO DE APERTURA" size="small" sx={{ height: 20, fontSize: '0.62rem', fontWeight: 800, bgcolor: '#e0f2fe', color: '#0284c7' }} />
+                    <Chip
+                      label="FONDO DE APERTURA"
+                      size="small"
+                      sx={{
+                        height: 22,
+                        fontSize: '0.62rem',
+                        fontWeight: 800,
+                        bgcolor: '#f0f9ff',
+                        color: '#0284c7',
+                        borderRadius: '8px',
+                        border: '1px solid #bae6fd',
+                      }}
+                    />
                   </Box>
-                  <Typography variant="h5" sx={{ fontWeight: 900, color: '#0284c7', mb: 0.5 }}>
+                  <Typography variant="h5" sx={{ fontWeight: 900, color: '#0369a1', mb: 0.5, letterSpacing: -0.5, fontSize: '1.6rem' }}>
                     ${initialFloat.toLocaleString()}
                   </Typography>
                 </Box>
-                <Typography variant="caption" color="text.secondary">
+                <Typography variant="caption" sx={{ color: '#64748b', fontWeight: 600, fontSize: '0.74rem' }}>
                   Fondo de sencillo entregado al iniciar el turno
                 </Typography>
               </Paper>
@@ -1133,31 +1390,71 @@ export default function CashRegisterScreen() {
                   display: 'flex',
                   flexDirection: 'column',
                   justifyContent: 'space-between',
-                  borderRadius: 3,
-                  border: '1px solid #e2e8f0',
-                  bgcolor: '#ffffff',
-                  boxShadow: '0 2px 8px rgba(0,0,0,0.02)',
-                  transition: 'all 0.2s ease',
-                  '&:hover': { borderColor: '#bef264', transform: 'translateY(-2px)' },
+                  borderRadius: '20px',
+                  border: '1.5px solid #e2e8f0',
+                  background: 'linear-gradient(180deg, #fafdf6 0%, #ffffff 100%)',
+                  boxShadow: '0 4px 20px -4px rgba(77, 124, 15, 0.04)',
+                  position: 'relative',
+                  overflow: 'hidden',
+                  transition: 'all 0.25s cubic-bezier(0.4, 0, 0.2, 1)',
+                  '&:hover': {
+                    borderColor: '#bef264',
+                    transform: 'translateY(-3px)',
+                    boxShadow: '0 12px 28px -6px rgba(77, 124, 15, 0.15)',
+                  },
                 }}
               >
+                <Box
+                  sx={{
+                    position: 'absolute',
+                    top: 0,
+                    left: 0,
+                    right: 0,
+                    height: '4px',
+                    background: 'linear-gradient(90deg, #4d7c0f 0%, #84cc16 100%)',
+                  }}
+                />
                 <Box>
-                  <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 1 }}>
-                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                      <Box sx={{ width: 28, height: 28, borderRadius: '50%', bgcolor: '#ecfccb', color: '#4d7c0f', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                        <MoneyIcon sx={{ fontSize: 16 }} />
+                  <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 1.5 }}>
+                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.2 }}>
+                      <Box
+                        sx={{
+                          width: 34,
+                          height: 34,
+                          borderRadius: '10px',
+                          bgcolor: '#ecfccb',
+                          color: '#4d7c0f',
+                          border: '1px solid #d9f99d',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                        }}
+                      >
+                        <MoneyIcon sx={{ fontSize: 18 }} />
                       </Box>
-                      <Typography variant="caption" sx={{ fontWeight: 800, color: '#4d7c0f', textTransform: 'uppercase', letterSpacing: 0.5, fontSize: '0.7rem' }}>
+                      <Typography variant="caption" sx={{ fontWeight: 800, color: '#4d7c0f', textTransform: 'uppercase', letterSpacing: 0.5, fontSize: '0.72rem' }}>
                         Propinas Acumuladas
                       </Typography>
                     </Box>
-                    <Chip label="10% SERVICIO" size="small" sx={{ height: 20, fontSize: '0.62rem', fontWeight: 900, bgcolor: '#ecfccb', color: '#3f6212' }} />
+                    <Chip
+                      label="10% SERVICIO"
+                      size="small"
+                      sx={{
+                        height: 22,
+                        fontSize: '0.62rem',
+                        fontWeight: 900,
+                        bgcolor: '#f7fee7',
+                        color: '#3f6212',
+                        borderRadius: '8px',
+                        border: '1px solid #d9f99d',
+                      }}
+                    />
                   </Box>
-                  <Typography variant="h5" sx={{ fontWeight: 900, color: '#3f6212', mb: 0.5 }}>
+                  <Typography variant="h5" sx={{ fontWeight: 900, color: '#365314', mb: 0.5, letterSpacing: -0.5, fontSize: '1.6rem' }}>
                     ${totalTips.toLocaleString()}
                   </Typography>
                 </Box>
-                <Typography variant="caption" color="text.secondary">
+                <Typography variant="caption" sx={{ color: '#64748b', fontWeight: 600, fontSize: '0.74rem' }}>
                   Fondo voluntario recaudado para el equipo de meseros
                 </Typography>
               </Paper>
@@ -1173,35 +1470,71 @@ export default function CashRegisterScreen() {
                   display: 'flex',
                   flexDirection: 'column',
                   justifyContent: 'space-between',
-                  borderRadius: 3,
-                  border: '1px solid #e2e8f0',
-                  bgcolor: '#ffffff',
-                  boxShadow: '0 2px 8px rgba(0,0,0,0.02)',
-                  transition: 'all 0.2s ease',
-                  '&:hover': { borderColor: '#fca5a5', transform: 'translateY(-2px)' },
+                  borderRadius: '20px',
+                  border: '1.5px solid #e2e8f0',
+                  background: 'linear-gradient(180deg, #fffafa 0%, #ffffff 100%)',
+                  boxShadow: '0 4px 20px -4px rgba(220, 38, 38, 0.04)',
+                  position: 'relative',
+                  overflow: 'hidden',
+                  transition: 'all 0.25s cubic-bezier(0.4, 0, 0.2, 1)',
+                  '&:hover': {
+                    borderColor: '#fca5a5',
+                    transform: 'translateY(-3px)',
+                    boxShadow: '0 12px 28px -6px rgba(220, 38, 38, 0.14)',
+                  },
                 }}
               >
+                <Box
+                  sx={{
+                    position: 'absolute',
+                    top: 0,
+                    left: 0,
+                    right: 0,
+                    height: '4px',
+                    background: 'linear-gradient(90deg, #dc2626 0%, #f87171 100%)',
+                  }}
+                />
                 <Box>
-                  <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 1 }}>
-                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                      <Box sx={{ width: 28, height: 28, borderRadius: '50%', bgcolor: '#fee2e2', color: '#dc2626', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                        <RemoveIcon sx={{ fontSize: 16 }} />
+                  <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 1.5 }}>
+                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.2 }}>
+                      <Box
+                        sx={{
+                          width: 34,
+                          height: 34,
+                          borderRadius: '10px',
+                          bgcolor: '#fee2e2',
+                          color: '#dc2626',
+                          border: '1px solid #fecaca',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                        }}
+                      >
+                        <RemoveIcon sx={{ fontSize: 18 }} />
                       </Box>
-                      <Typography variant="caption" sx={{ fontWeight: 800, color: '#dc2626', textTransform: 'uppercase', letterSpacing: 0.5, fontSize: '0.7rem' }}>
+                      <Typography variant="caption" sx={{ fontWeight: 800, color: '#dc2626', textTransform: 'uppercase', letterSpacing: 0.5, fontSize: '0.72rem' }}>
                         Gastos de Caja Menor
                       </Typography>
                     </Box>
                     <Chip
-                      label={`${manualMovements.filter(m => m.amount < 0).length} salidas`}
+                      label={`${manualMovements.filter((m) => m.amount < 0).length} salidas`}
                       size="small"
-                      sx={{ height: 20, fontSize: '0.62rem', fontWeight: 800, bgcolor: '#fee2e2', color: '#b91c1c' }}
+                      sx={{
+                        height: 22,
+                        fontSize: '0.62rem',
+                        fontWeight: 800,
+                        bgcolor: '#fef2f2',
+                        color: '#b91c1c',
+                        borderRadius: '8px',
+                        border: '1px solid #fca5a5',
+                      }}
                     />
                   </Box>
-                  <Typography variant="h5" sx={{ fontWeight: 900, color: '#dc2626', mb: 0.5 }}>
+                  <Typography variant="h5" sx={{ fontWeight: 900, color: '#991b1b', mb: 0.5, letterSpacing: -0.5, fontSize: '1.6rem' }}>
                     -${manualGastos.toLocaleString()}
                   </Typography>
                 </Box>
-                <Typography variant="caption" color="text.secondary">
+                <Typography variant="caption" sx={{ color: '#64748b', fontWeight: 600, fontSize: '0.74rem' }}>
                   Egresos y compras operativas de urgencia
                 </Typography>
               </Paper>
