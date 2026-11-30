@@ -1146,102 +1146,256 @@ export default function Dashboard() {
           <Paper
             elevation={0}
             sx={{
-              p: 2.5,
-              border: '1px solid #e2e8f0',
-              borderRadius: 3,
-              bgcolor: '#ffffff',
-              height: '100%',
-            }}
-          >
-            <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2, flexWrap: 'wrap', gap: 1 }}>
-              <Box>
-                <Typography variant="h6" sx={{ fontWeight: 800, color: '#1e290b' }}>
-                  Curva de Ventas por Franja Horaria
-                </Typography>
-                <Typography variant="caption" color="text.secondary">
-                  Distribución de ingresos generados en Salón vs Domicilios en tiempo real
-                </Typography>
-              </Box>
-              <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
-                <Chip
-                  icon={<RestaurantIcon sx={{ fontSize: '13px !important', color: '#16a34a !important' }} />}
-                  label={`Salón: $${kpis.tableSales.toLocaleString()}`}
-                  size="small"
-                  sx={{ fontWeight: 800, bgcolor: '#f0fdf4', color: '#166534', border: '1px solid #bbf7d0' }}
-                />
-                <Chip
-                  icon={<DeliveryIcon sx={{ fontSize: '13px !important', color: '#7c3aed !important' }} />}
-                  label={`Domicilios: $${kpis.deliverySales.toLocaleString()}`}
-                  size="small"
-                  sx={{ fontWeight: 800, bgcolor: '#faf5ff', color: '#6d28d9', border: '1px solid #ddd6fe' }}
-                />
-              </Stack>
-            </Box>
-
-            <Box sx={{ height: 280, width: '100%' }}>
-              <ResponsiveContainer width="100%" height="100%">
-                <AreaChart data={hourlySalesData} margin={{ top: 10, right: 20, left: 10, bottom: 0 }}>
-                  <defs>
-                    <linearGradient id="gradientTotal" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#84cc16" stopOpacity={0.4} />
-                      <stop offset="95%" stopColor="#84cc16" stopOpacity={0.0} />
-                    </linearGradient>
-                    <linearGradient id="gradientSalon" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#16a34a" stopOpacity={0.25} />
-                      <stop offset="95%" stopColor="#16a34a" stopOpacity={0.0} />
-                    </linearGradient>
-                  </defs>
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
-                  <XAxis dataKey="hora" tick={{ fontSize: 11 }} stroke="#94a3b8" />
-                  <YAxis tickFormatter={(val) => `$${(val / 1000).toFixed(0)}k`} tick={{ fontSize: 11 }} stroke="#94a3b8" />
-                  <RechartsTooltip
-                    formatter={(value: any, name: any, item: any) => [
-                      `$${Number(value).toLocaleString()} COP (${item.payload.pedidos} órdenes)`,
-                      name === 'total' ? 'Total Franja' : name === 'salon' ? 'Salón' : 'Domicilios',
-                    ]}
-                  />
-                  <Area
-                    type="monotone"
-                    dataKey="total"
-                    name="total"
-                    stroke="#65a30d"
-                    strokeWidth={3}
-                    fillOpacity={1}
-                    fill="url(#gradientTotal)"
-                  />
-                </AreaChart>
-              </ResponsiveContainer>
-            </Box>
-          </Paper>
-        </Grid>
-
-        {/* Top 5 Best Selling Dishes */}
-        <Grid size={{ xs: 12, lg: 4 }}>
-          <Paper
-            elevation={0}
-            sx={{
-              p: 2.5,
-              border: '1px solid #e2e8f0',
-              borderRadius: 3,
+              p: 2.8,
+              border: '1.5px solid #e2e8f0',
+              borderRadius: '20px',
               bgcolor: '#ffffff',
               height: '100%',
               display: 'flex',
               flexDirection: 'column',
               justifyContent: 'space-between',
+              position: 'relative',
+              overflow: 'hidden',
+              transition: 'all 0.25s cubic-bezier(0.4, 0, 0.2, 1)',
+              '&:hover': {
+                transform: 'translateY(-3px)',
+                borderColor: '#1e290b',
+                boxShadow: '0 12px 28px -8px rgba(30, 41, 11, 0.12)',
+              },
             }}
           >
+            <Box
+              sx={{
+                position: 'absolute',
+                top: 0,
+                left: 0,
+                right: 0,
+                height: '4px',
+                background: 'linear-gradient(90deg, #1e290b 0%, #84cc16 100%)'
+              }}
+            />
             <Box>
-              <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 1.5 }}>
+              <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2, flexWrap: 'wrap', gap: 1.5 }}>
                 <Box>
-                  <Typography variant="h6" sx={{ fontWeight: 800, color: '#1e290b' }}>
-                    Top Platos Estrella
+                  <Typography variant="h6" sx={{ fontWeight: 900, color: '#1e290b', fontSize: '1.1rem', letterSpacing: -0.3 }}>
+                    Curva de Ventas por Franja Horaria
                   </Typography>
-                  <Typography variant="caption" color="text.secondary">
-                    Mayor volumen vendido en la jornada
+                  <Typography variant="caption" sx={{ color: '#64748b', fontWeight: 600 }}>
+                    Distribución de ingresos en Salón vs Domicilios en tiempo real
                   </Typography>
                 </Box>
-                <Button size="small" endIcon={<ArrowForwardIcon />} onClick={() => navigate('/recipes')} sx={{ fontWeight: 700 }}>
-                  Recetas
+                <Stack direction="row" spacing={1} sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
+                  <Chip
+                    icon={<RestaurantIcon sx={{ fontSize: '14px !important', color: '#047857 !important' }} />}
+                    label={`Salón: $${kpis.tableSales.toLocaleString()}`}
+                    size="small"
+                    sx={{
+                      fontWeight: 800,
+                      bgcolor: '#ecfdf5',
+                      color: '#047857',
+                      border: '1px solid #a7f3d0',
+                      borderRadius: '8px',
+                      height: 24,
+                      fontSize: '0.74rem'
+                    }}
+                  />
+                  <Chip
+                    icon={<DeliveryIcon sx={{ fontSize: '14px !important', color: '#6d28d9 !important' }} />}
+                    label={`Domicilios: $${kpis.deliverySales.toLocaleString()}`}
+                    size="small"
+                    sx={{
+                      fontWeight: 800,
+                      bgcolor: '#faf5ff',
+                      color: '#6d28d9',
+                      border: '1px solid #ddd6fe',
+                      borderRadius: '8px',
+                      height: 24,
+                      fontSize: '0.74rem'
+                    }}
+                  />
+                </Stack>
+              </Box>
+
+              <Box sx={{ height: 280, width: '100%', mt: 1 }}>
+                <ResponsiveContainer width="100%" height="100%">
+                  <AreaChart data={hourlySalesData} margin={{ top: 10, right: 20, left: 10, bottom: 0 }}>
+                    <defs>
+                      <linearGradient id="gradientTotal" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="5%" stopColor="#84cc16" stopOpacity={0.45} />
+                        <stop offset="95%" stopColor="#84cc16" stopOpacity={0.02} />
+                      </linearGradient>
+                      <linearGradient id="gradientSalon" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="5%" stopColor="#10b981" stopOpacity={0.35} />
+                        <stop offset="95%" stopColor="#10b981" stopOpacity={0.02} />
+                      </linearGradient>
+                      <linearGradient id="gradientDelivery" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="5%" stopColor="#8b5cf6" stopOpacity={0.35} />
+                        <stop offset="95%" stopColor="#8b5cf6" stopOpacity={0.02} />
+                      </linearGradient>
+                    </defs>
+                    <CartesianGrid strokeDasharray="4 4" vertical={false} stroke="#f1f5f9" />
+                    <XAxis
+                      dataKey="hora"
+                      tick={{ fontSize: 11, fill: '#64748b', fontWeight: 600 }}
+                      axisLine={{ stroke: '#e2e8f0' }}
+                      tickLine={false}
+                    />
+                    <YAxis
+                      tickFormatter={(val) => `$${(val / 1000).toFixed(0)}k`}
+                      tick={{ fontSize: 11, fill: '#64748b', fontWeight: 600 }}
+                      axisLine={{ stroke: '#e2e8f0' }}
+                      tickLine={false}
+                    />
+                    <RechartsTooltip
+                      content={({ active, payload, label }: any) => {
+                        if (!active || !payload || !payload.length) return null;
+                        const d = payload[0]?.payload;
+                        return (
+                          <Paper
+                            elevation={4}
+                            sx={{
+                              p: 1.5,
+                              borderRadius: '12px',
+                              bgcolor: '#0f172a',
+                              color: '#ffffff',
+                              border: '1px solid #334155',
+                              boxShadow: '0 8px 20px rgba(0,0,0,0.25)',
+                              minWidth: 160
+                            }}
+                          >
+                            <Typography variant="caption" sx={{ fontWeight: 800, color: '#94a3b8', display: 'block', mb: 0.5 }}>
+                              🕒 Franja: {label}
+                            </Typography>
+                            <Typography variant="subtitle2" sx={{ fontWeight: 900, color: '#84cc16', mb: 0.5 }}>
+                              Total: ${Number(d?.total || 0).toLocaleString()} COP
+                            </Typography>
+                            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.3, fontSize: '0.72rem', color: '#cbd5e1' }}>
+                              <span>🍽️ Salón: ${Number(d?.salon || 0).toLocaleString()} COP</span>
+                              <span>🛵 Domicilios: ${Number(d?.domicilios || 0).toLocaleString()} COP</span>
+                              <span style={{ color: '#94a3b8', marginTop: 4 }}>📋 {d?.pedidos || 0} órdenes cobradas</span>
+                            </Box>
+                          </Paper>
+                        );
+                      }}
+                    />
+                    <Area
+                      type="monotone"
+                      dataKey="salon"
+                      name="Salón"
+                      stroke="#10b981"
+                      strokeWidth={2.5}
+                      fillOpacity={1}
+                      fill="url(#gradientSalon)"
+                    />
+                    <Area
+                      type="monotone"
+                      dataKey="domicilios"
+                      name="Domicilios"
+                      stroke="#8b5cf6"
+                      strokeWidth={2.5}
+                      fillOpacity={1}
+                      fill="url(#gradientDelivery)"
+                    />
+                    <Area
+                      type="monotone"
+                      dataKey="total"
+                      name="Total"
+                      stroke="#65a30d"
+                      strokeWidth={3}
+                      fillOpacity={1}
+                      fill="url(#gradientTotal)"
+                    />
+                  </AreaChart>
+                </ResponsiveContainer>
+              </Box>
+            </Box>
+          </Paper>
+        </Grid>
+
+        {/* Top 5 Best Selling Dishes / Products */}
+        <Grid size={{ xs: 12, lg: 4 }}>
+          <Paper
+            elevation={0}
+            sx={{
+              p: 2.5,
+              border: '1.5px solid #e2e8f0',
+              borderRadius: '20px',
+              bgcolor: '#ffffff',
+              boxShadow: '0 4px 20px -4px rgba(0,0,0,0.05)',
+              height: '100%',
+              display: 'flex',
+              flexDirection: 'column',
+              justifyContent: 'space-between',
+              position: 'relative',
+              overflow: 'hidden',
+              transition: 'all 0.25s cubic-bezier(0.4, 0, 0.2, 1)',
+              '&:hover': {
+                transform: 'translateY(-3px)',
+                borderColor: '#1e290b',
+                boxShadow: '0 12px 28px -8px rgba(30, 41, 11, 0.12)',
+              },
+            }}
+          >
+            <Box
+              sx={{
+                position: 'absolute',
+                top: 0,
+                left: 0,
+                right: 0,
+                height: '4px',
+                background: 'linear-gradient(90deg, #84cc16 0%, #10b981 100%)',
+              }}
+            />
+
+            <Box>
+              <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2, flexWrap: 'wrap', gap: 1 }}>
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.2 }}>
+                  <Box
+                    sx={{
+                      width: 38,
+                      height: 38,
+                      borderRadius: '12px',
+                      bgcolor: '#fef3c7',
+                      color: '#b45309',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      fontSize: '1.15rem',
+                      border: '1px solid #fde68a',
+                      flexShrink: 0,
+                      boxShadow: '0 2px 8px rgba(245, 158, 11, 0.15)',
+                    }}
+                  >
+                    ⭐
+                  </Box>
+                  <Box>
+                    <Typography variant="h6" sx={{ fontWeight: 900, color: '#1e290b', fontSize: '1.05rem', letterSpacing: -0.3 }}>
+                      Top Productos Estrella
+                    </Typography>
+                    <Typography variant="caption" sx={{ color: '#64748b', fontWeight: 600 }}>
+                      Mayor rotación y volumen en el turno
+                    </Typography>
+                  </Box>
+                </Box>
+                <Button
+                  size="small"
+                  endIcon={<ArrowForwardIcon sx={{ fontSize: '14px !important' }} />}
+                  onClick={() => navigate('/catalog')}
+                  sx={{
+                    fontWeight: 800,
+                    textTransform: 'none',
+                    fontSize: '0.74rem',
+                    px: 1.4,
+                    py: 0.45,
+                    borderRadius: '10px',
+                    bgcolor: '#f8fafc',
+                    color: '#1e290b',
+                    border: '1px solid #e2e8f0',
+                    transition: 'all 0.2s',
+                    '&:hover': { bgcolor: '#f1f5f9', borderColor: '#cbd5e1' },
+                  }}
+                >
+                  Catálogo
                 </Button>
               </Box>
 
@@ -1259,21 +1413,36 @@ export default function Dashboard() {
                   const rank = rankColors[idx] || rankColors[3];
 
                   return (
-                    <Box key={idx} sx={{ width: '100%' }}>
-                      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 0.5 }}>
-                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, minWidth: 0, flex: 1, pr: 1 }}>
+                    <Box
+                      key={idx}
+                      sx={{
+                        width: '100%',
+                        p: 1.1,
+                        borderRadius: '12px',
+                        transition: 'all 0.2s',
+                        bgcolor: idx === 0 ? 'rgba(254, 249, 195, 0.18)' : '#fafbfc',
+                        border: '1px solid',
+                        borderColor: idx === 0 ? '#fde047' : '#f1f5f9',
+                        '&:hover': {
+                          bgcolor: '#f8fafc',
+                          borderColor: '#cbd5e1',
+                        },
+                      }}
+                    >
+                      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 0.7 }}>
+                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.2, minWidth: 0, flex: 1, pr: 1 }}>
                           <Box
                             sx={{
-                              width: 22,
-                              height: 22,
-                              borderRadius: '6px',
+                              width: 26,
+                              height: 26,
+                              borderRadius: '8px',
                               bgcolor: rank.bg,
                               color: rank.text,
                               border: `1px solid ${rank.border}`,
                               display: 'flex',
                               alignItems: 'center',
                               justifyContent: 'center',
-                              fontSize: idx < 3 ? '0.78rem' : '0.7rem',
+                              fontSize: idx < 3 ? '0.85rem' : '0.72rem',
                               fontWeight: 900,
                               flexShrink: 0,
                             }}
@@ -1284,8 +1453,8 @@ export default function Dashboard() {
                             variant="body2"
                             sx={{
                               fontWeight: 800,
-                              color: '#1e290b',
-                              fontSize: '0.83rem',
+                              color: '#0f172a',
+                              fontSize: '0.86rem',
                               overflow: 'hidden',
                               textOverflow: 'ellipsis',
                               whiteSpace: 'nowrap',
@@ -1296,24 +1465,24 @@ export default function Dashboard() {
                           </Typography>
                         </Box>
 
-                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.2, flexShrink: 0 }}>
+                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexShrink: 0 }}>
                           <Typography
                             variant="caption"
                             sx={{
                               fontWeight: 900,
-                              color: '#166534',
-                              bgcolor: '#f0fdf4',
+                              color: '#047857',
+                              bgcolor: '#ecfdf5',
                               px: 0.9,
-                              py: 0.2,
+                              py: 0.25,
                               borderRadius: '6px',
-                              border: '1px solid #bbf7d0',
-                              fontSize: '0.75rem',
+                              border: '1px solid #a7f3d0',
+                              fontSize: '0.74rem',
                             }}
                           >
                             {item.cantidad} {item.cantidad === 1 ? 'ud' : 'uds'}
                           </Typography>
-                          <Typography variant="caption" sx={{ fontWeight: 800, color: '#64748b', fontSize: '0.75rem', minWidth: 62, textAlign: 'right' }}>
-                            ${item.ingresos.toLocaleString()}
+                          <Typography variant="caption" sx={{ fontWeight: 800, color: '#0f172a', fontSize: '0.76rem', minWidth: 68, textAlign: 'right' }}>
+                            ${Number(item.ingresos || 0).toLocaleString()} COP
                           </Typography>
                         </Box>
                       </Box>
@@ -1323,7 +1492,7 @@ export default function Dashboard() {
                         variant="determinate"
                         value={pct}
                         sx={{
-                          height: 6.5,
+                          height: 6,
                           borderRadius: 4,
                           bgcolor: '#f1f5f9',
                           '& .MuiLinearProgress-bar': {
@@ -1332,21 +1501,81 @@ export default function Dashboard() {
                               ? 'linear-gradient(90deg, #84cc16 0%, #4d7c0f 100%)'
                               : idx === 1
                               ? 'linear-gradient(90deg, #a3e635 0%, #65a30d 100%)'
-                              : '#bef264',
+                              : 'linear-gradient(90deg, #bef264 0%, #84cc16 100%)',
                           },
                         }}
                       />
                     </Box>
                   );
                 })}
+
+                {/* Tactical Insight Card when there are few items (eliminates awkward empty white void) */}
+                {topProductsData.length < 3 && (
+                  <Box
+                    sx={{
+                      mt: 0.5,
+                      p: 1.8,
+                      borderRadius: '14px',
+                      background: 'linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%)',
+                      border: '1px dashed #cbd5e1',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: 1.2,
+                    }}
+                  >
+                    <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <Typography variant="caption" sx={{ fontWeight: 800, color: '#475569', textTransform: 'uppercase', fontSize: '0.68rem', letterSpacing: 0.5 }}>
+                        📊 Resumen Top de Ventas
+                      </Typography>
+                      <Chip
+                        label={`${topProductsData.reduce((acc, p) => acc + p.cantidad, 0)} uds vendidas`}
+                        size="small"
+                        sx={{ fontWeight: 800, bgcolor: '#ffffff', color: '#1e290b', height: 20, fontSize: '0.68rem', border: '1px solid #e2e8f0' }}
+                      />
+                    </Box>
+                    <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 1 }}>
+                      <Box sx={{ bgcolor: '#ffffff', p: 1.2, borderRadius: '10px', border: '1px solid #e2e8f0' }}>
+                        <Typography variant="caption" sx={{ color: '#64748b', fontSize: '0.67rem', fontWeight: 600, display: 'block' }}>
+                          Ingreso Top
+                        </Typography>
+                        <Typography variant="body2" sx={{ fontWeight: 900, color: '#047857', fontSize: '0.84rem' }}>
+                          ${topProductsData.reduce((acc, p) => acc + p.ingresos, 0).toLocaleString()}
+                        </Typography>
+                      </Box>
+                      <Box sx={{ bgcolor: '#ffffff', p: 1.2, borderRadius: '10px', border: '1px solid #e2e8f0' }}>
+                        <Typography variant="caption" sx={{ color: '#64748b', fontSize: '0.67rem', fontWeight: 600, display: 'block' }}>
+                          Producto Líder
+                        </Typography>
+                        <Typography variant="body2" sx={{ fontWeight: 900, color: '#1e290b', fontSize: '0.82rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                          {topProductsData[0]?.name || 'N/A'}
+                        </Typography>
+                      </Box>
+                    </Box>
+                    <Typography variant="caption" sx={{ color: '#64748b', fontSize: '0.7rem', fontStyle: 'italic', display: 'flex', alignItems: 'center', gap: 0.5 }}>
+                      💡 El ranking se actualiza en tiempo real con cada orden cerrada en el POS o Domicilios.
+                    </Typography>
+                  </Box>
+                )}
               </Box>
             </Box>
 
-            <Box sx={{ pt: 1, borderTop: '1px dashed #e2e8f0', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <Typography variant="caption" sx={{ color: '#64748b', fontWeight: 600 }}>
-                💡 Margen de contribución promedio:
+            <Box sx={{ pt: 1.5, mt: 'auto', borderTop: '1px solid #f1f5f9', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <Typography variant="caption" sx={{ color: '#64748b', fontWeight: 700, display: 'flex', alignItems: 'center', gap: 0.6, fontSize: '0.76rem' }}>
+                <span>💡</span> Margen de contribución estimado:
               </Typography>
-              <Chip label="~68% Bruto" size="small" sx={{ fontWeight: 800, bgcolor: '#ecfccb', color: '#3f6212', height: 22 }} />
+              <Chip
+                label="~68% Bruto"
+                size="small"
+                sx={{
+                  fontWeight: 800,
+                  bgcolor: '#ecfccb',
+                  color: '#3f6212',
+                  border: '1px solid #d9f99d',
+                  borderRadius: '8px',
+                  height: 22,
+                  fontSize: '0.72rem',
+                }}
+              />
             </Box>
           </Paper>
         </Grid>
