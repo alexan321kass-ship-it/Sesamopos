@@ -870,6 +870,7 @@ export default function PosScreen() {
                 const hasModifiers = Boolean(product.modifiers && product.modifiers.length > 0);
                 const stockInfo = getProductAvailableStock(product);
                 const isOutOfStock = !product.isAvailable || (!stockInfo.isUntracked && stockInfo.stock <= 0);
+                const cleanCalories = product.calories ? product.calories.toString().replace(/kcal/gi, '').trim() + ' kcal' : null;
 
                 return (
                   <Grid size={{ xs: 12, sm: 6, md: 4, lg: 3 }} key={product.id}>
@@ -878,19 +879,24 @@ export default function PosScreen() {
                       sx={{
                         height: '100%',
                         borderRadius: '20px',
-                        border: inCartCount > 0 ? '2.5px solid #16a34a' : '1px solid #e2e8f0',
+                        border: inCartCount > 0 ? '2px solid #16a34a' : '1.5px solid #e2e8f0',
                         overflow: 'hidden',
-                        transition: 'all 0.2s cubic-bezier(0.4, 0, 0.2, 1)',
+                        transition: 'all 0.25s cubic-bezier(0.4, 0, 0.2, 1)',
                         bgcolor: '#ffffff',
-                        boxShadow: inCartCount > 0 ? '0 6px 18px rgba(22, 163, 74, 0.18)' : '0 2px 8px rgba(0,0,0,0.03)',
+                        boxShadow: inCartCount > 0 ? '0 8px 24px rgba(22, 163, 74, 0.18)' : '0 4px 16px -4px rgba(0,0,0,0.05)',
+                        display: 'flex',
+                        flexDirection: 'column',
                         '&:hover': {
-                          transform: 'translateY(-3px)',
-                          boxShadow: '0 12px 24px rgba(0,0,0,0.08)',
-                          borderColor: inCartCount > 0 ? '#15803d' : '#cbd5e1'
-                        }
+                          transform: 'translateY(-4px)',
+                          boxShadow: '0 12px 28px -4px rgba(0,0,0,0.12)',
+                          borderColor: inCartCount > 0 ? '#15803d' : '#94a3b8',
+                          '& .pos-product-image': {
+                            transform: 'scale(1.05)',
+                          },
+                        },
                       }}
                     >
-                      <CardActionArea 
+                      <CardActionArea
                         onClick={() => handleProductClick(product)}
                         disabled={isOutOfStock}
                         sx={{
@@ -898,30 +904,36 @@ export default function PosScreen() {
                           display: 'flex',
                           flexDirection: 'column',
                           alignItems: 'stretch',
-                          justifyContent: 'flex-start'
+                          justifyContent: 'flex-start',
                         }}
                       >
                         {/* Cabecera Visual con Imagen o Placeholder Gastronómico */}
-                        <Box sx={{ position: 'relative', height: 135, width: '100%', overflow: 'hidden' }}>
+                        <Box sx={{ position: 'relative', height: 140, width: '100%', overflow: 'hidden', bgcolor: '#f1f5f9' }}>
                           {product.imageUrl ? (
                             <CardMedia
                               component="img"
-                              height="135"
+                              className="pos-product-image"
+                              height="140"
                               image={product.imageUrl}
                               alt={product.name}
-                              sx={{ objectFit: 'cover' }}
+                              sx={{
+                                objectFit: 'cover',
+                                width: '100%',
+                                height: '140px',
+                                transition: 'transform 0.35s cubic-bezier(0.4, 0, 0.2, 1)',
+                              }}
                             />
                           ) : (
                             <Box
                               sx={{
-                                height: 135,
+                                height: 140,
                                 width: '100%',
                                 background: 'linear-gradient(135deg, #fef3c7 0%, #fed7aa 100%)',
                                 display: 'flex',
                                 flexDirection: 'column',
                                 alignItems: 'center',
                                 justifyContent: 'center',
-                                color: '#9a3412'
+                                color: '#9a3412',
                               }}
                             >
                               <FoodIcon sx={{ fontSize: 40, opacity: 0.8, mb: 0.5 }} />
@@ -931,50 +943,20 @@ export default function PosScreen() {
                             </Box>
                           )}
 
-                          {/* Pill Flotante de Precio (Glassmorphism de Alto Contraste) */}
+                          {/* Sombra degradada sutil al pie de la foto */}
                           <Box
                             sx={{
                               position: 'absolute',
-                              bottom: 10,
-                              right: 10,
-                              bgcolor: 'rgba(15, 23, 42, 0.88)',
-                              backdropFilter: 'blur(8px)',
-                              color: '#ffffff',
-                              px: 1.4,
-                              py: 0.5,
-                              borderRadius: '12px',
-                              fontWeight: 900,
-                              fontSize: '0.92rem',
-                              boxShadow: '0 2px 10px rgba(0,0,0,0.25)'
+                              bottom: 0,
+                              left: 0,
+                              right: 0,
+                              height: 38,
+                              background: 'linear-gradient(to top, rgba(0,0,0,0.4) 0%, transparent 100%)',
+                              pointerEvents: 'none',
                             }}
-                          >
-                            ${product.price.toLocaleString()}
-                          </Box>
+                          />
 
-                          {/* Pill Flotante de Stock Disponible */}
-                          <Box
-                            sx={{
-                              position: 'absolute',
-                              bottom: 10,
-                              left: 10,
-                              bgcolor: isOutOfStock ? '#dc2626' : stockInfo.stock <= 5 ? '#ea580c' : 'rgba(15, 23, 42, 0.85)',
-                              backdropFilter: 'blur(8px)',
-                              color: '#ffffff',
-                              px: 1.2,
-                              py: 0.4,
-                              borderRadius: '10px',
-                              fontWeight: 900,
-                              fontSize: '0.74rem',
-                              display: 'flex',
-                              alignItems: 'center',
-                              gap: 0.5,
-                              boxShadow: '0 2px 8px rgba(0,0,0,0.2)'
-                            }}
-                          >
-                            {isOutOfStock ? '🔴 Agotado' : stockInfo.isUntracked ? '🟢 Disponible' : `📦 ${stockInfo.stock} disp.`}
-                          </Box>
-
-                          {/* Badge de cantidad agregada a la comanda */}
+                          {/* Badge de cantidad agregada a la comanda (Top Left) */}
                           {inCartCount > 0 && (
                             <Box
                               sx={{
@@ -987,11 +969,11 @@ export default function PosScreen() {
                                 py: 0.4,
                                 borderRadius: '10px',
                                 fontWeight: 900,
-                                fontSize: '0.78rem',
+                                fontSize: '0.74rem',
                                 display: 'flex',
                                 alignItems: 'center',
                                 gap: 0.5,
-                                boxShadow: '0 2px 8px rgba(22, 163, 74, 0.45)'
+                                boxShadow: '0 2px 10px rgba(22, 163, 74, 0.45)',
                               }}
                             >
                               <CheckIcon sx={{ fontSize: 15 }} />
@@ -999,49 +981,69 @@ export default function PosScreen() {
                             </Box>
                           )}
 
-                          {/* Badge de Tienda */}
-                          {isStoreProduct(product) && (
-                            <Box
-                              sx={{
-                                position: 'absolute',
-                                top: 10,
-                                right: 10,
-                                bgcolor: '#b45309',
-                                color: '#ffffff',
-                                px: 1,
-                                py: 0.3,
-                                borderRadius: '8px',
-                                fontWeight: 800,
-                                fontSize: '0.68rem',
-                                boxShadow: '0 2px 6px rgba(0,0,0,0.25)'
-                              }}
-                            >
-                              🛒 Tienda
-                            </Box>
-                          )}
+                          {/* Badges de Tienda / Modificadores (Top Right) */}
+                          <Box sx={{ position: 'absolute', top: 10, right: 10, display: 'flex', gap: 0.6, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+                            {isStoreProduct(product) && (
+                              <Box
+                                sx={{
+                                  bgcolor: 'rgba(180, 83, 9, 0.92)',
+                                  backdropFilter: 'blur(4px)',
+                                  color: '#ffffff',
+                                  px: 0.9,
+                                  py: 0.3,
+                                  borderRadius: '8px',
+                                  fontWeight: 800,
+                                  fontSize: '0.68rem',
+                                  boxShadow: '0 2px 6px rgba(0,0,0,0.25)',
+                                }}
+                              >
+                                🛒 Tienda
+                              </Box>
+                            )}
+                            {hasModifiers && (
+                              <Box
+                                sx={{
+                                  bgcolor: 'rgba(255, 255, 255, 0.94)',
+                                  backdropFilter: 'blur(4px)',
+                                  color: '#0284c7',
+                                  px: 0.9,
+                                  py: 0.3,
+                                  borderRadius: '8px',
+                                  fontWeight: 800,
+                                  fontSize: '0.68rem',
+                                  border: '1px solid #bae6fd',
+                                  boxShadow: '0 2px 6px rgba(0,0,0,0.1)',
+                                }}
+                              >
+                                ⚙️ Opciones
+                              </Box>
+                            )}
+                          </Box>
 
-                          {/* Badge si tiene Modificadores */}
-                          {hasModifiers && (
-                            <Box
-                              sx={{
-                                position: 'absolute',
-                                top: 10,
-                                right: 10,
-                                bgcolor: 'rgba(255,255,255,0.95)',
-                                color: '#0284c7',
-                                px: 1,
-                                py: 0.3,
-                                borderRadius: '8px',
-                                fontWeight: 800,
-                                fontSize: '0.72rem',
-                                border: '1px solid #bae6fd'
-                              }}
-                            >
-                              ⚙️ Opciones
-                            </Box>
-                          )}
+                          {/* Pill de Stock Disponible (Bottom Left, sin colisión de precio) */}
+                          <Box
+                            sx={{
+                              position: 'absolute',
+                              bottom: 8,
+                              left: 8,
+                              bgcolor: isOutOfStock ? '#dc2626' : stockInfo.stock <= 5 ? '#ea580c' : 'rgba(15, 23, 42, 0.82)',
+                              backdropFilter: 'blur(6px)',
+                              color: '#ffffff',
+                              px: 1,
+                              py: 0.3,
+                              borderRadius: '8px',
+                              fontWeight: 800,
+                              fontSize: '0.7rem',
+                              display: 'flex',
+                              alignItems: 'center',
+                              gap: 0.4,
+                              boxShadow: '0 2px 6px rgba(0,0,0,0.25)',
+                            }}
+                          >
+                            {isOutOfStock ? '🔴 Agotado' : stockInfo.isUntracked ? '🟢 Disponible' : `📦 ${stockInfo.stock} disp.`}
+                          </Box>
 
-                          {/* Overlay Agotado */}
+                          {/* Overlay Agotado Completo */}
                           {isOutOfStock && (
                             <Box
                               sx={{
@@ -1072,23 +1074,41 @@ export default function PosScreen() {
                         </Box>
 
                         {/* Detalle del Producto */}
-                        <CardContent sx={{ p: 2, flexGrow: 1, display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+                        <CardContent sx={{ p: 2, flexGrow: 1, display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 1.2 }}>
                           <Box>
-                            <Typography
-                              variant="subtitle1"
-                              sx={{
-                                fontWeight: 900,
-                                color: '#1e290b',
-                                fontSize: '1.02rem',
-                                lineHeight: 1.25,
-                                display: '-webkit-box',
-                                WebkitLineClamp: 2,
-                                WebkitBoxOrient: 'vertical',
-                                overflow: 'hidden'
-                              }}
-                            >
-                              {product.name}
-                            </Typography>
+                            <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 0.8, mb: 0.4 }}>
+                              <Typography
+                                variant="subtitle1"
+                                sx={{
+                                  fontWeight: 900,
+                                  color: '#1e290b',
+                                  fontSize: '0.98rem',
+                                  lineHeight: 1.25,
+                                  display: '-webkit-box',
+                                  WebkitLineClamp: 2,
+                                  WebkitBoxOrient: 'vertical',
+                                  overflow: 'hidden',
+                                }}
+                                title={product.name}
+                              >
+                                {product.name}
+                              </Typography>
+                              {cleanCalories && (
+                                <Chip
+                                  size="small"
+                                  label={`🔥 ${cleanCalories}`}
+                                  sx={{
+                                    height: 20,
+                                    fontSize: '0.65rem',
+                                    fontWeight: 700,
+                                    bgcolor: '#fef3c7',
+                                    color: '#92400e',
+                                    border: '1px solid #fde68a',
+                                    flexShrink: 0,
+                                  }}
+                                />
+                              )}
+                            </Box>
                             {product.description && (
                               <Typography
                                 variant="body2"
@@ -1098,9 +1118,9 @@ export default function PosScreen() {
                                   WebkitLineClamp: 2,
                                   WebkitBoxOrient: 'vertical',
                                   overflow: 'hidden',
-                                  mt: 0.5,
-                                  fontSize: '0.84rem',
-                                  lineHeight: 1.35
+                                  fontSize: '0.8rem',
+                                  lineHeight: 1.35,
+                                  color: '#64748b',
                                 }}
                               >
                                 {product.description}
@@ -1108,15 +1128,54 @@ export default function PosScreen() {
                             )}
                           </Box>
 
-                          <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mt: 1.5 }}>
-                            <Typography variant="body2" sx={{ color: '#16a34a', fontWeight: 800, fontSize: '0.85rem' }}>
-                              + Agregar
-                            </Typography>
-                            {product.calories && (
-                              <Typography variant="caption" sx={{ color: '#64748b', fontSize: '0.78rem', fontWeight: 600 }}>
-                                {product.calories} kcal
+                          {/* Fila de Precio y Acción de Agregar */}
+                          <Box
+                            sx={{
+                              display: 'flex',
+                              justifyContent: 'space-between',
+                              alignItems: 'center',
+                              pt: 1.2,
+                              borderTop: '1px solid #f1f5f9',
+                              mt: 'auto',
+                            }}
+                          >
+                            <Box>
+                              <Typography variant="caption" sx={{ color: '#94a3b8', fontSize: '0.64rem', fontWeight: 800, display: 'block', textTransform: 'uppercase', letterSpacing: 0.5 }}>
+                                Precio
                               </Typography>
-                            )}
+                              <Typography
+                                variant="body1"
+                                sx={{
+                                  fontWeight: 900,
+                                  color: '#15803d',
+                                  fontSize: '1.15rem',
+                                  letterSpacing: -0.5,
+                                  lineHeight: 1.1,
+                                }}
+                              >
+                                ${product.price.toLocaleString()}
+                              </Typography>
+                            </Box>
+
+                            <Box
+                              sx={{
+                                px: 1.5,
+                                py: 0.55,
+                                borderRadius: '10px',
+                                bgcolor: inCartCount > 0 ? '#15803d' : '#f0fdf4',
+                                color: inCartCount > 0 ? '#ffffff' : '#15803d',
+                                border: inCartCount > 0 ? 'none' : '1.5px solid #bbf7d0',
+                                fontWeight: 900,
+                                fontSize: '0.78rem',
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: 0.4,
+                                boxShadow: inCartCount > 0 ? '0 2px 8px rgba(21,128,61,0.25)' : 'none',
+                                transition: 'all 0.2s',
+                              }}
+                            >
+                              <span>{inCartCount > 0 ? `+${inCartCount} En comanda` : '+ Agregar'}</span>
+                            </Box>
                           </Box>
                         </CardContent>
                       </CardActionArea>
