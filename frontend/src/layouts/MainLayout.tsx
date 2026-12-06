@@ -38,6 +38,8 @@ import {
 } from '@mui/material';
 import {
   Menu as MenuIcon,
+  MenuOpen as MenuOpenIcon,
+  ChevronLeft as ChevronLeftIcon,
   Dashboard as DashboardIcon,
   Restaurant as RestaurantIcon,
   Receipt as ReceiptIcon,
@@ -109,6 +111,14 @@ const fullMenuItems = [
 
 export default function MainLayout() {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [desktopOpen, setDesktopOpen] = useState<boolean>(() => {
+    try {
+      const saved = localStorage.getItem('sesamo_sidebar_open');
+      return saved !== null ? saved === 'true' : true;
+    } catch {
+      return true;
+    }
+  });
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({
     '3. Operación y Servicio': true,
     '4. Menú y Clientes': true,
@@ -373,6 +383,34 @@ export default function MainLayout() {
     setMobileOpen(!mobileOpen);
   };
 
+  const handleDesktopDrawerToggle = () => {
+    setDesktopOpen((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem('sesamo_sidebar_open', String(next));
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
+  };
+
+  // Atajo de teclado Ctrl+B para mostrar/ocultar rápidamente el menú lateral
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'b') {
+        const tag = (e.target as HTMLElement)?.tagName;
+        if (tag === 'INPUT' || tag === 'TEXTAREA' || (e.target as HTMLElement)?.isContentEditable) return;
+        e.preventDefault();
+        handleDesktopDrawerToggle();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, []);
+
+  const currentDrawerWidth = desktopOpen ? drawerWidth : 0;
+
   const handleGroupClick = (group: string) => {
     setOpenGroups(prev => ({ ...prev, [group]: !prev[group] }));
   };
@@ -393,26 +431,66 @@ export default function MainLayout() {
 
   const drawer = (
     <div>
-      <Toolbar sx={{ gap: 1.5, py: 1 }}>
-        <Box component="img" src={SESAMO_LOGO_DATA_URL} alt="Sésamo Alimentos" sx={{ height: 50, width: 'auto' }} />
-        <Box>
-          <Typography variant="subtitle1" noWrap component="div" sx={{ fontWeight: 800, color: 'primary.main', lineHeight: 1.1 }}>
-            Sésamo
-          </Typography>
-          <Typography variant="caption" color="text.secondary" sx={{ display: 'block', fontSize: '0.7rem' }}>
-            {user?.role === 'COCINA'
-              ? 'Módulo de Cocina 👨‍🍳'
-              : user?.role === 'MESERO'
-              ? 'Servicio & Comandas 🍽️'
-              : user?.role === 'CAJERO'
-              ? 'Caja & Facturación 💵'
-              : user?.role === 'REPARTIDOR'
-              ? 'Rutas & Domicilios 🛵'
-              : user?.role === 'INVENTARIO'
-              ? 'Almacén & Kardex 📦'
-              : 'Alimentos & POS'}
-          </Typography>
+      <Toolbar sx={{ gap: 1.2, py: 1, pr: 1, justifyContent: 'space-between' }}>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, minWidth: 0 }}>
+          <Box component="img" src={SESAMO_LOGO_DATA_URL} alt="Sésamo Alimentos" sx={{ height: 46, width: 'auto', flexShrink: 0 }} />
+          <Box sx={{ minWidth: 0 }}>
+            <Typography variant="subtitle1" noWrap component="div" sx={{ fontWeight: 800, color: 'primary.main', lineHeight: 1.1 }}>
+              Sésamo
+            </Typography>
+            <Typography variant="caption" color="text.secondary" noWrap sx={{ display: 'block', fontSize: '0.7rem' }}>
+              {user?.role === 'COCINA'
+                ? 'Módulo de Cocina 👨‍🍳'
+                : user?.role === 'MESERO'
+                ? 'Servicio & Comandas 🍽️'
+                : user?.role === 'CAJERO'
+                ? 'Caja & Facturación 💵'
+                : user?.role === 'REPARTIDOR'
+                ? 'Rutas & Domicilios 🛵'
+                : user?.role === 'INVENTARIO'
+                ? 'Almacén & Kardex 📦'
+                : 'Alimentos & POS'}
+            </Typography>
+          </Box>
         </Box>
+
+        {/* Botón para esconder el navegador desde adentro */}
+        <Tooltip title="Esconder navegador de módulos (Ctrl+B)" placement="right">
+          <IconButton
+            size="small"
+            onClick={handleDesktopDrawerToggle}
+            sx={{
+              display: { xs: 'none', sm: 'inline-flex' },
+              color: '#64748b',
+              bgcolor: '#f8fafc',
+              border: '1px solid #e2e8f0',
+              borderRadius: '10px',
+              width: 32,
+              height: 32,
+              '&:hover': {
+                bgcolor: '#f1f5f9',
+                color: '#1e290b',
+                borderColor: '#cbd5e1',
+              },
+            }}
+          >
+            <ChevronLeftIcon sx={{ fontSize: 20 }} />
+          </IconButton>
+        </Tooltip>
+
+        <IconButton
+          size="small"
+          onClick={handleDrawerToggle}
+          sx={{
+            display: { xs: 'inline-flex', sm: 'none' },
+            color: '#64748b',
+            bgcolor: '#f8fafc',
+            border: '1px solid #e2e8f0',
+            borderRadius: '10px',
+          }}
+        >
+          <ChevronLeftIcon sx={{ fontSize: 20 }} />
+        </IconButton>
       </Toolbar>
       <Divider />
       <List>
@@ -499,24 +577,91 @@ export default function MainLayout() {
         position="fixed"
         elevation={0}
         sx={{
-          width: { sm: `calc(100% - ${drawerWidth}px)` },
-          ml: { sm: `${drawerWidth}px` },
+          width: { xs: '100%', sm: `calc(100% - ${currentDrawerWidth}px)` },
+          ml: { xs: 0, sm: `${currentDrawerWidth}px` },
           backgroundColor: 'background.paper',
           borderBottom: '1px solid',
           borderColor: 'divider',
           color: 'text.primary',
+          transition: 'width 0.25s cubic-bezier(0.4, 0, 0.2, 1), margin-left 0.25s cubic-bezier(0.4, 0, 0.2, 1)',
         }}
       >
-        <Toolbar sx={{ px: { xs: 1.5, sm: 3 } }}>
+        <Toolbar sx={{ px: { xs: 1.5, sm: 2.5 } }}>
+          {/* Botón Móvil */}
           <IconButton
             color="inherit"
             aria-label="open drawer"
             edge="start"
             onClick={handleDrawerToggle}
-            sx={{ mr: 1, display: { sm: 'none' } }}
+            sx={{ mr: 1, display: { xs: 'inline-flex', sm: 'none' } }}
           >
             <MenuIcon />
           </IconButton>
+
+          {/* Control Escritorio / Tablet para Esconder o Mostrar Módulos */}
+          {desktopOpen ? (
+            <Tooltip title="Esconder navegador de módulos (Ctrl+B)">
+              <IconButton
+                color="inherit"
+                aria-label="hide modules drawer"
+                onClick={handleDesktopDrawerToggle}
+                sx={{
+                  mr: 1.5,
+                  display: { xs: 'none', sm: 'inline-flex' },
+                  width: 36,
+                  height: 36,
+                  borderRadius: '10px',
+                  border: '1px solid #e2e8f0',
+                  bgcolor: '#f8fafc',
+                  color: '#475569',
+                  transition: 'all 0.2s',
+                  '&:hover': {
+                    bgcolor: '#f1f5f9',
+                    color: '#1e290b',
+                    borderColor: '#cbd5e1',
+                  },
+                }}
+              >
+                <MenuOpenIcon sx={{ fontSize: 20 }} />
+              </IconButton>
+            </Tooltip>
+          ) : (
+            <Box sx={{ display: { xs: 'none', sm: 'flex' }, alignItems: 'center', gap: 1.2, mr: 2 }}>
+              <Box
+                component="img"
+                src={SESAMO_LOGO_DATA_URL}
+                alt="Sésamo"
+                sx={{ height: 34, width: 'auto', cursor: 'pointer' }}
+                onClick={handleDesktopDrawerToggle}
+              />
+              <Tooltip title="Mostrar navegador de módulos (Ctrl+B)">
+                <Button
+                  size="small"
+                  variant="outlined"
+                  startIcon={<MenuIcon sx={{ fontSize: 18 }} />}
+                  onClick={handleDesktopDrawerToggle}
+                  sx={{
+                    borderRadius: '10px',
+                    textTransform: 'none',
+                    fontWeight: 800,
+                    fontSize: '0.78rem',
+                    px: 1.4,
+                    py: 0.5,
+                    color: '#1e290b',
+                    bgcolor: '#f8fafc',
+                    borderColor: '#cbd5e1',
+                    '&:hover': {
+                      bgcolor: '#ecfccb',
+                      borderColor: '#84cc16',
+                      color: '#1e290b',
+                    },
+                  }}
+                >
+                  Módulos
+                </Button>
+              </Tooltip>
+            </Box>
+          )}
           
           <Box sx={{ flexGrow: 1, display: 'flex', alignItems: 'center', gap: 1.5, overflow: 'hidden' }}>
             {/* Desktop Breadcrumbs */}
@@ -1135,8 +1280,12 @@ export default function MainLayout() {
       </AppBar>
       <Box
         component="nav"
-        sx={{ width: { sm: drawerWidth }, flexShrink: { sm: 0 } }}
-        aria-label="mailbox folders"
+        sx={{
+          width: { sm: currentDrawerWidth },
+          flexShrink: { sm: 0 },
+          transition: 'width 0.25s cubic-bezier(0.4, 0, 0.2, 1)',
+        }}
+        aria-label="navegador de módulos"
       >
         <Drawer
           variant="temporary"
@@ -1153,12 +1302,18 @@ export default function MainLayout() {
           {drawer}
         </Drawer>
         <Drawer
-          variant="permanent"
+          variant="persistent"
           sx={{
             display: { xs: 'none', sm: 'block' },
-            '& .MuiDrawer-paper': { boxSizing: 'border-box', width: drawerWidth, borderRight: '1px solid', borderColor: 'divider' },
+            '& .MuiDrawer-paper': {
+              boxSizing: 'border-box',
+              width: drawerWidth,
+              borderRight: '1px solid',
+              borderColor: 'divider',
+              transition: 'transform 0.25s cubic-bezier(0.4, 0, 0.2, 1)',
+            },
           }}
-          open
+          open={desktopOpen}
         >
           {drawer}
         </Drawer>
@@ -1168,10 +1323,11 @@ export default function MainLayout() {
         sx={{
           flexGrow: 1,
           p: { xs: 1.5, sm: 2, md: 3 },
-          width: { xs: '100%', sm: `calc(100% - ${drawerWidth}px)` },
+          width: { xs: '100%', sm: `calc(100% - ${currentDrawerWidth}px)` },
           maxWidth: '100%',
           overflowX: 'hidden',
-          mt: { xs: 7, sm: 8 }
+          mt: { xs: 7, sm: 8 },
+          transition: 'width 0.25s cubic-bezier(0.4, 0, 0.2, 1)',
         }}
       >
         <Outlet />
