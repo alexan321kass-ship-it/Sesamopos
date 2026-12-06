@@ -340,7 +340,7 @@ export default function MainLayout() {
   const canUsePosScanner = Boolean(user) && !['COCINA', 'REPARTIDOR', 'INVENTARIO'].includes(user?.role || '');
   useBarcodeScanner({
     enabled: canUsePosScanner && location.pathname !== '/pos',
-    ignoreWhenDialogOpen: true,
+    ignoreDialogInputs: true,
     onScan: (code) => {
       usePosStore.getState().enqueueBarcodeScan(code);
       navigate('/pos');

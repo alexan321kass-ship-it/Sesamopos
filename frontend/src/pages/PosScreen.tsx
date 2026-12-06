@@ -155,6 +155,13 @@ export default function PosScreen() {
   const handleBarcodeScanned = async (code: string) => {
     const cleanCode = code.trim().toLowerCase();
     if (!cleanCode) return;
+    const normalizedScan = cleanCode.replace(/['\-/]/g, '-');
+
+    // Si el foco estaba en el buscador del POS al disparar la pistola, limpiamos el texto inyectado
+    setSearchQuery((prev) => {
+      if (prev && prev.trim().toLowerCase() === cleanCode) return '';
+      return prev;
+    });
 
     let catalogPool = allProducts.length > 0 ? allProducts : products;
     if (catalogPool.length === 0) {
@@ -162,13 +169,18 @@ export default function PosScreen() {
       setAllProducts(catalogPool);
     }
 
-    // Buscar por SKU, ID o tags en todo el catálogo
+    // Buscar por SKU, ID o tags en todo el catálogo (soportando variaciones de guión en teclado español/inglés)
     const matchedProduct = catalogPool.find(p => {
       const sku = (p.sku || '').trim().toLowerCase();
+      const normalizedSku = sku.replace(/['\-/]/g, '-');
       const id = String(p.id).trim().toLowerCase();
-      if (sku === cleanCode || id === cleanCode) return true;
+      if (sku === cleanCode || normalizedSku === normalizedScan || id === cleanCode) return true;
       if (Array.isArray(p.tags)) {
-        return p.tags.some(t => typeof t === 'string' && t.trim().toLowerCase() === cleanCode);
+        return p.tags.some(t => {
+          if (typeof t !== 'string') return false;
+          const cleanTag = t.trim().toLowerCase();
+          return cleanTag === cleanCode || cleanTag.replace(/['\-/]/g, '-') === normalizedScan;
+        });
       }
       return false;
     });
@@ -244,7 +256,7 @@ export default function PosScreen() {
   useBarcodeScanner({
     onScan: handleBarcodeScanned,
     enabled: !billingModalOpen && !deliveryModalOpen && !tableSelectModalOpen,
-    ignoreWhenDialogOpen: true,
+    ignoreDialogInputs: true,
   });
 
   const loadData = async () => {
