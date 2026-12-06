@@ -21,6 +21,7 @@ interface PosState {
   editingOrderStatus: string | null;
   items: OrderItem[];
   deliveryInfo: PosDeliveryInfo | null;
+  pendingBarcodeScans: string[];
   setTable: (tableId: string | null) => void;
   setDeliveryInfo: (info: PosDeliveryInfo | null) => void;
   loadExistingOrder: (order: Order) => void;
@@ -28,6 +29,8 @@ interface PosState {
   removeItem: (itemId: string) => void;
   updateQuantity: (itemId: string, quantity: number) => void;
   clearOrder: () => void;
+  enqueueBarcodeScan: (code: string) => void;
+  consumeBarcodeScans: () => string[];
   getTotals: () => { subtotal: number; tax: number; deliveryFee: number; total: number };
 }
 
@@ -38,6 +41,7 @@ export const usePosStore = create<PosState>((set, get) => ({
   editingOrderStatus: null,
   items: [],
   deliveryInfo: null,
+  pendingBarcodeScans: [],
   setTable: (tableId) => set({
     currentTableId: tableId,
     editingOrderId: null,
@@ -105,6 +109,18 @@ export const usePosStore = create<PosState>((set, get) => ({
     }));
   },
   clearOrder: () => set({ items: [], currentTableId: null, editingOrderId: null, editingOrderNumber: null, editingOrderStatus: null, deliveryInfo: null }),
+  enqueueBarcodeScan: (code: string) => {
+    const clean = code.trim();
+    if (!clean) return;
+    set((state) => ({ pendingBarcodeScans: [...state.pendingBarcodeScans, clean] }));
+  },
+  consumeBarcodeScans: () => {
+    const current = get().pendingBarcodeScans;
+    if (current.length > 0) {
+      set({ pendingBarcodeScans: [] });
+    }
+    return current;
+  },
   getTotals: () => {
     const { items, currentTableId, deliveryInfo } = get();
     const subtotal = items.reduce((sum, item) => sum + item.totalPrice, 0);

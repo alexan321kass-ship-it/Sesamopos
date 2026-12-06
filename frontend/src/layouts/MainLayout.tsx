@@ -67,9 +67,11 @@ import {
   IosShare as IosShareIcon,
 } from '@mui/icons-material';
 import { useAuthStore } from '../store/authStore';
+import { usePosStore } from '../store/posStore';
 import { mockApi } from '../services/mockApi';
 import { InventoryItem } from '../types';
 import { SESAMO_LOGO_DATA_URL } from '../assets/logoBase64';
+import { useBarcodeScanner } from '../utils/useBarcodeScanner';
 
 const drawerWidth = 260;
 
@@ -333,6 +335,17 @@ export default function MainLayout() {
       }
     }
   }, [user, location.pathname, navigate]);
+
+  // Escáner global de código de barras: desde cualquier módulo redirige automáticamente al POS y agrega el producto
+  const canUsePosScanner = Boolean(user) && !['COCINA', 'REPARTIDOR', 'INVENTARIO'].includes(user?.role || '');
+  useBarcodeScanner({
+    enabled: canUsePosScanner && location.pathname !== '/pos',
+    ignoreWhenDialogOpen: true,
+    onScan: (code) => {
+      usePosStore.getState().enqueueBarcodeScan(code);
+      navigate('/pos');
+    },
+  });
 
   const getMenuItemsForRole = () => {
     if (user?.role === 'COCINA') {

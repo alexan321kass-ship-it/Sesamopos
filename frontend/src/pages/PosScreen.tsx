@@ -68,6 +68,7 @@ const QUICK_KITCHEN_NOTES = [
 export default function PosScreen() {
   const [categories, setCategories] = useState<Category[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
+  const [allProducts, setAllProducts] = useState<Product[]>([]);
   const [tables, setTables] = useState<Table[]>([]);
   const [selectedCategoryId, setSelectedCategoryId] = useState<string>('ALL');
   const [searchQuery, setSearchQuery] = useState<string>('');
@@ -118,18 +119,26 @@ export default function PosScreen() {
       mockApi.inventory.getAll().then(setInventory);
       mockApi.recipes.getAll().then(setRecipes);
     };
+    const handleCatalogChange = () => {
+      mockApi.products.getAll().then(setAllProducts);
+    };
     window.addEventListener('sesamo_inventory_updated', handleInvChange);
     window.addEventListener('sesamo_recipes_updated', handleInvChange);
+    window.addEventListener('sesamo_catalog_updated', handleCatalogChange);
 
     return () => {
       window.removeEventListener('sesamo_inventory_updated', handleInvChange);
       window.removeEventListener('sesamo_recipes_updated', handleInvChange);
+      window.removeEventListener('sesamo_catalog_updated', handleCatalogChange);
     };
   }, []);
 
   useEffect(() => {
     if (!selectedCategoryId || selectedCategoryId === 'ALL') {
-      mockApi.products.getAll().then(setProducts);
+      mockApi.products.getAll().then((list) => {
+        setProducts(list);
+        setAllProducts(list);
+      });
     } else {
       mockApi.products.getByCategory(selectedCategoryId).then(setProducts);
     }
@@ -143,11 +152,18 @@ export default function PosScreen() {
   }>({ open: false, message: '', severity: 'success' });
 
   // Manejador del escáner de código de barras
-  const handleBarcodeScanned = (code: string) => {
+  const handleBarcodeScanned = async (code: string) => {
     const cleanCode = code.trim().toLowerCase();
+    if (!cleanCode) return;
 
-    // Buscar por SKU, ID o tags
-    const matchedProduct = products.find(p => {
+    let catalogPool = allProducts.length > 0 ? allProducts : products;
+    if (catalogPool.length === 0) {
+      catalogPool = await mockApi.products.getAll();
+      setAllProducts(catalogPool);
+    }
+
+    // Buscar por SKU, ID o tags en todo el catálogo
+    const matchedProduct = catalogPool.find(p => {
       const sku = (p.sku || '').trim().toLowerCase();
       const id = String(p.id).trim().toLowerCase();
       if (sku === cleanCode || id === cleanCode) return true;
@@ -185,15 +201,16 @@ export default function PosScreen() {
         return;
       }
 
-      // Si ya está en la comanda (sin modificadores), incrementamos cantidad
-      const existingItem = posStore.items.find(
+      // Leer estado actual directo de Zustand para soportar escaneos consecutivos ultrarrápidos
+      const latestStore = usePosStore.getState();
+      const existingItem = latestStore.items.find(
         i => i.productId === matchedProduct.id && (!i.modifiers || i.modifiers.length === 0)
       );
 
       if (existingItem) {
-        posStore.updateQuantity(existingItem.id, existingItem.quantity + 1);
+        latestStore.updateQuantity(existingItem.id, existingItem.quantity + 1);
       } else {
-        posStore.addItem(matchedProduct, 1, []);
+        latestStore.addItem(matchedProduct, 1, []);
       }
 
       playBarcodeScanSuccessSound();
@@ -206,15 +223,28 @@ export default function PosScreen() {
       playBarcodeScanErrorSound();
       setBarcodeNotification({
         open: true,
-        message: `⚠️ Código de barras "${code}" no encontrado en el menú.`,
+        message: `⚠️ Código de barras "${code}" no encontrado en el catálogo.`,
         severity: 'error'
       });
     }
   };
 
+  // Procesar lecturas de código de barras realizadas desde cualquier otro módulo al aterrizar en /pos
+  useEffect(() => {
+    if (posStore.pendingBarcodeScans.length > 0) {
+      const queuedCodes = usePosStore.getState().consumeBarcodeScans();
+      (async () => {
+        for (const scannedCode of queuedCodes) {
+          await handleBarcodeScanned(scannedCode);
+        }
+      })();
+    }
+  }, [posStore.pendingBarcodeScans]);
+
   useBarcodeScanner({
     onScan: handleBarcodeScanned,
-    enabled: !billingModalOpen && !deliveryModalOpen && !tableSelectModalOpen
+    enabled: !billingModalOpen && !deliveryModalOpen && !tableSelectModalOpen,
+    ignoreWhenDialogOpen: true,
   });
 
   const loadData = async () => {

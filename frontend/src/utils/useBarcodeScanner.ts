@@ -3,8 +3,9 @@ import { useEffect, useRef } from 'react';
 interface BarcodeScannerOptions {
   onScan: (barcode: string) => void;
   minChars?: number;
-  maxIntervalMs?: number; // Tiempo máximo entre caracteres transmitidos por la pistola (<60ms)
+  maxIntervalMs?: number; // Tiempo máximo entre caracteres transmitidos por la pistola (<80ms)
   enabled?: boolean;
+  ignoreWhenDialogOpen?: boolean;
 }
 
 /**
@@ -14,8 +15,9 @@ interface BarcodeScannerOptions {
 export const useBarcodeScanner = ({
   onScan,
   minChars = 3,
-  maxIntervalMs = 70,
+  maxIntervalMs = 80,
   enabled = true,
+  ignoreWhenDialogOpen = false,
 }: BarcodeScannerOptions) => {
   const bufferRef = useRef<string>('');
   const lastKeyTimeRef = useRef<number>(0);
@@ -32,6 +34,12 @@ export const useBarcodeScanner = ({
       // Ignorar teclas modificadoras
       if (e.ctrlKey || e.altKey || e.metaKey) return;
 
+      // Si hay un diálogo/modal abierto (ej. registrando un nuevo producto en Catálogo), permitir escaneo en el formulario sin redirigir
+      if (ignoreWhenDialogOpen && document.querySelector('[role="dialog"]')) {
+        bufferRef.current = '';
+        return;
+      }
+
       const target = e.target as HTMLElement | null;
       const isInput = target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable);
 
@@ -43,7 +51,7 @@ export const useBarcodeScanner = ({
         const code = bufferRef.current.trim();
         bufferRef.current = '';
 
-        if (code.length >= minChars) {
+        if (code.length >= minChars && timeDiff <= 250) {
           // Si proviene de una ráfaga rápida de la pistola, prevenimos la acción por defecto del Enter
           if (isInput) {
             e.preventDefault();
@@ -69,5 +77,5 @@ export const useBarcodeScanner = ({
     return () => {
       window.removeEventListener('keydown', handleKeyDown, true);
     };
-  }, [minChars, maxIntervalMs, enabled]);
+  }, [minChars, maxIntervalMs, enabled, ignoreWhenDialogOpen]);
 };
