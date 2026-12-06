@@ -1020,7 +1020,7 @@ export const mockSettings: StoreSettings = {
   address: '',
   phone: '',
   ticketFooter: '¡Gracias por su visita!',
-  autoPrintReceipt: false,
+  autoPrintReceipt: true,
   logoUrl: '',
   ticketPaperWidth: '58mm',
   ticketShowLogo: true

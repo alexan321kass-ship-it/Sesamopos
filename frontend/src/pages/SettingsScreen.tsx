@@ -47,7 +47,7 @@ export default function SettingsScreen() {
     address: '',
     phone: '',
     ticketFooter: '',
-    autoPrintReceipt: false,
+    autoPrintReceipt: true,
     logoUrl: '',
     ticketPaperWidth: '58mm',
     ticketShowLogo: true
@@ -151,6 +151,9 @@ export default function SettingsScreen() {
       setIsSaving(true);
       setSaveError(null);
       const saved = await mockApi.settings.update(formData);
+      try {
+        localStorage.setItem('sesamo_auto_print_invoice', String(Boolean(saved.autoPrintReceipt)));
+      } catch {}
       setFormData(saved);
       setSaveSuccess(true);
     } catch (err: any) {

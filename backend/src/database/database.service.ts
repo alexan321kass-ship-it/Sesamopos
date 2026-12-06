@@ -1426,7 +1426,7 @@ export class DatabaseService implements OnModuleInit {
           address: record.address ?? '',
           phone: record.phone ?? '',
           ticketFooter: record.ticketFooter ?? '',
-          autoPrintReceipt: record.autoPrintReceipt ?? false,
+          autoPrintReceipt: record.autoPrintReceipt ?? true,
           logoUrl: record.logoUrl || '',
         };
       }
@@ -1458,7 +1458,7 @@ export class DatabaseService implements OnModuleInit {
       address: '',
       phone: '',
       ticketFooter: '¡Gracias por su visita!',
-      autoPrintReceipt: false,
+      autoPrintReceipt: true,
       logoUrl: '',
     };
   }

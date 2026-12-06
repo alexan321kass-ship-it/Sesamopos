@@ -17,7 +17,8 @@ import {
   MenuItem,
   Select,
   FormControl,
-  InputLabel
+  InputLabel,
+  Switch
 } from '@mui/material';
 import {
   AttachMoney as CashIcon,
@@ -91,6 +92,21 @@ export default function BillingModal({ open, onClose, order, table, onPaymentSuc
       return true;
     }
   });
+  const [autoPrintOnPay, setAutoPrintOnPay] = useState<boolean>(() => {
+    try {
+      const saved = localStorage.getItem('sesamo_auto_print_invoice');
+      return saved !== null ? saved === 'true' : true;
+    } catch {
+      return true;
+    }
+  });
+
+  const handleToggleAutoPrint = (checked: boolean) => {
+    setAutoPrintOnPay(checked);
+    try {
+      localStorage.setItem('sesamo_auto_print_invoice', String(checked));
+    } catch {}
+  };
 
   const handleSelectTicketWidth = (w: '80mm' | '58mm') => {
     setTicketWidth(w);
@@ -328,10 +344,8 @@ export default function BillingModal({ open, onClose, order, table, onPaymentSuc
       setCompletedInvoice(invoiceData);
       onPaymentSuccess(invoiceData);
 
-      if (storeSettings?.autoPrintReceipt) {
-        setTimeout(() => {
-          handlePrintReceipt();
-        }, 500);
+      if (autoPrintOnPay) {
+        handlePrintReceipt(invoiceData);
       }
     } catch (err) {
       console.error('Error al procesar la facturación:', err);
@@ -339,8 +353,13 @@ export default function BillingModal({ open, onClose, order, table, onPaymentSuc
     }
   };
 
-  const handlePrintReceipt = () => {
-    if (!completedInvoice) {
+  const handlePrintReceipt = (invoiceOverride?: Invoice | any) => {
+    const targetInvoice: Invoice | null =
+      invoiceOverride && typeof invoiceOverride === 'object' && 'invoiceNumber' in invoiceOverride
+        ? invoiceOverride
+        : completedInvoice;
+
+    if (!targetInvoice) {
       window.print();
       return;
     }
@@ -355,14 +374,14 @@ export default function BillingModal({ open, onClose, order, table, onPaymentSuc
     const nit = storeSettings?.nit ? `NIT: ${storeSettings.nit}` : '';
     const address = storeSettings?.address ? storeSettings.address : '';
     const phone = storeSettings?.phone ? `Tel: ${storeSettings.phone}` : '';
-    const resolution = completedInvoice.resolutionInfo || storeSettings?.ticketFooter || '';
+    const resolution = targetInvoice.resolutionInfo || storeSettings?.ticketFooter || '';
     const footerMsg = storeSettings?.ticketFooter || '¡Gracias por su visita a Sésamo Alimentos!';
 
     let taxLabel = 'Exento (0%)';
     if (storeSettings?.taxType === 'IMPOCONSUMO_8') taxLabel = 'Impoconsumo (8%)';
     else if (storeSettings?.taxType === 'IVA_19') taxLabel = 'IVA (19%)';
 
-    const orderNum = order?.orderNumber || completedInvoice.invoiceNumber.slice(-4);
+    const orderNum = order?.orderNumber || targetInvoice.invoiceNumber.slice(-4);
     const tableAssigned = order?.tableId && String(order.tableId).toLowerCase() !== 'barra'
       ? `Mesa / Ficha Asignada: ${order.tableId}`
       : 'Retiro en mostrador';
@@ -371,7 +390,7 @@ export default function BillingModal({ open, onClose, order, table, onPaymentSuc
 <html>
   <head>
     <meta charset="utf-8">
-    <title>Factura POS - ${completedInvoice.invoiceNumber}</title>
+    <title>Factura POS - ${targetInvoice.invoiceNumber}</title>
     <style>
       @page {
         size: ${ticketWidth} auto;
@@ -472,18 +491,18 @@ export default function BillingModal({ open, onClose, order, table, onPaymentSuc
     </div>
 
     <div style="font-size: ${is58 ? '8px' : '9.5px'};">
-      <div class="flex-between"><span>Factura:</span> <b>${completedInvoice.invoiceNumber}</b></div>
-      <div class="flex-between"><span>Fecha:</span> <b>${new Date(completedInvoice.createdAt).toLocaleString('es-CO')}</b></div>
-      <div class="flex-between"><span>Cliente:</span> <b>${completedInvoice.customerName}</b></div>
-      <div class="flex-between"><span>NIT/CC:</span> <b>${completedInvoice.customerDocument}</b></div>
-      <div class="flex-between"><span>Atendido por:</span> <b>${completedInvoice.waiterName || 'Caja'}</b></div>
+      <div class="flex-between"><span>Factura:</span> <b>${targetInvoice.invoiceNumber}</b></div>
+      <div class="flex-between"><span>Fecha:</span> <b>${new Date(targetInvoice.createdAt).toLocaleString('es-CO')}</b></div>
+      <div class="flex-between"><span>Cliente:</span> <b>${targetInvoice.customerName}</b></div>
+      <div class="flex-between"><span>NIT/CC:</span> <b>${targetInvoice.customerDocument}</b></div>
+      <div class="flex-between"><span>Atendido por:</span> <b>${targetInvoice.waiterName || 'Caja'}</b></div>
     </div>
 
     <div class="dashed"></div>
 
     <!-- Items -->
     <div style="font-size: ${is58 ? '8.5px' : '10.5px'};">
-      ${completedInvoice.items.map(it => `
+      ${targetInvoice.items.map(it => `
         <div class="flex-between">
           <span class="item-name">${it.quantity}x ${it.productName}</span>
           <span class="item-price">$${it.totalPrice.toLocaleString('es-CO')}</span>
@@ -497,45 +516,50 @@ export default function BillingModal({ open, onClose, order, table, onPaymentSuc
     <div style="font-size: ${is58 ? '8.5px' : '10px'};">
       <div class="flex-between">
         <span>Subtotal:</span>
-        <span>$${completedInvoice.subtotal.toLocaleString('es-CO')}</span>
+        <span>$${targetInvoice.subtotal.toLocaleString('es-CO')}</span>
       </div>
-      ${completedInvoice.tax > 0 ? `
+      ${targetInvoice.tax > 0 ? `
       <div class="flex-between">
         <span>Impuesto (${taxLabel}):</span>
-        <span>$${completedInvoice.tax.toLocaleString('es-CO')}</span>
+        <span>$${targetInvoice.tax.toLocaleString('es-CO')}</span>
       </div>` : ''}
-      ${completedInvoice.tip > 0 ? `
+      ${targetInvoice.tip > 0 ? `
       <div class="flex-between">
         <span>Propina Voluntaria:</span>
-        <span>$${completedInvoice.tip.toLocaleString('es-CO')}</span>
+        <span>$${targetInvoice.tip.toLocaleString('es-CO')}</span>
       </div>` : ''}
-      ${completedInvoice.discount > 0 ? `
+      ${targetInvoice.discount > 0 ? `
       <div class="flex-between" style="color: #000; font-weight: bold;">
         <span>Descuento:</span>
-        <span>-$${completedInvoice.discount.toLocaleString('es-CO')}</span>
+        <span>-$${targetInvoice.discount.toLocaleString('es-CO')}</span>
       </div>` : ''}
 
       <div class="dashed"></div>
 
       <div class="total-line">
         <span>TOTAL A PAGAR:</span>
-        <span>$${completedInvoice.total.toLocaleString('es-CO')}</span>
+        <span>$${targetInvoice.total.toLocaleString('es-CO')}</span>
       </div>
 
       <div class="dashed"></div>
 
       <div class="flex-between">
         <span>Método de Pago:</span>
-        <b>${completedInvoice.paymentMethod}</b>
+        <b>${targetInvoice.paymentMethod}</b>
       </div>
-      ${completedInvoice.cashReceived ? `
+      ${targetInvoice.mixedPayments && targetInvoice.mixedPayments.length > 0 ? targetInvoice.mixedPayments.map(mp => `
+      <div class="flex-between">
+        <span>• ${mp.method}:</span>
+        <span>$${mp.amount.toLocaleString('es-CO')}</span>
+      </div>`).join('') : ''}
+      ${targetInvoice.cashReceived ? `
       <div class="flex-between">
         <span>Efectivo Recibido:</span>
-        <span>$${completedInvoice.cashReceived.toLocaleString('es-CO')}</span>
+        <span>$${targetInvoice.cashReceived.toLocaleString('es-CO')}</span>
       </div>
       <div class="flex-between" style="font-weight: 800;">
         <span>Cambio / Vueltas:</span>
-        <span>$${(completedInvoice.changeGiven ?? 0).toLocaleString('es-CO')}</span>
+        <span>$${(targetInvoice.changeGiven ?? 0).toLocaleString('es-CO')}</span>
       </div>` : ''}
     </div>
 
@@ -562,15 +586,32 @@ export default function BillingModal({ open, onClose, order, table, onPaymentSuc
       doc.write(receiptHtml);
       doc.close();
 
-      iframe.contentWindow?.focus();
-      setTimeout(() => {
-        iframe.contentWindow?.print();
+      let hasPrinted = false;
+      const runPrint = () => {
+        if (hasPrinted) return;
+        hasPrinted = true;
+        try {
+          iframe.contentWindow?.focus();
+          iframe.contentWindow?.print();
+        } catch (err) {
+          console.warn('Error en iframe print, usando window.print():', err);
+          window.print();
+        }
         setTimeout(() => {
           if (document.body.contains(iframe)) {
             document.body.removeChild(iframe);
           }
-        }, 2000);
-      }, 250);
+        }, 5000);
+      };
+
+      const logoImg = doc.querySelector('img');
+      if (logoImg && !logoImg.complete) {
+        logoImg.onload = () => setTimeout(runPrint, 50);
+        logoImg.onerror = () => setTimeout(runPrint, 50);
+        setTimeout(runPrint, 300);
+      } else {
+        setTimeout(runPrint, 80);
+      }
       return;
     }
     window.print();
@@ -1221,12 +1262,45 @@ export default function BillingModal({ open, onClose, order, table, onPaymentSuc
                 </Paper>
               )}
 
+              {/* AUTO-PRINT TOGGLE */}
+              <Box
+                sx={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  px: 2,
+                  py: 1,
+                  mb: 1.8,
+                  borderRadius: '14px',
+                  bgcolor: autoPrintOnPay ? '#f0fdf4' : '#f8fafc',
+                  border: `1px solid ${autoPrintOnPay ? '#bbf7d0' : '#e2e8f0'}`,
+                }}
+              >
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                  <PrintIcon sx={{ fontSize: 19, color: autoPrintOnPay ? '#15803d' : '#64748b' }} />
+                  <Box>
+                    <Typography variant="caption" sx={{ fontWeight: 800, color: autoPrintOnPay ? '#15803d' : '#334155', display: 'block', lineHeight: 1.2 }}>
+                      Imprimir factura apenas se pague
+                    </Typography>
+                    <Typography variant="caption" sx={{ color: '#64748b', fontSize: '0.68rem' }}>
+                      Formato térmico {ticketWidth} {showTicketLogo ? 'con logo' : 'sin logo'}
+                    </Typography>
+                  </Box>
+                </Box>
+                <Switch
+                  size="small"
+                  checked={autoPrintOnPay}
+                  onChange={(e) => handleToggleAutoPrint(e.target.checked)}
+                  color="success"
+                />
+              </Box>
+
               {/* PROCESS ACTION BUTTON */}
               <Button
                 fullWidth
                 variant="contained"
                 size="large"
-                startIcon={<SuccessIcon />}
+                startIcon={autoPrintOnPay ? <PrintIcon /> : <SuccessIcon />}
                 onClick={handleProcessPayment}
                 disabled={!isCashOpen}
                 sx={{
@@ -1241,7 +1315,11 @@ export default function BillingModal({ open, onClose, order, table, onPaymentSuc
                   '&.Mui-disabled': { bgcolor: '#cbd5e1', color: '#64748b' }
                 }}
               >
-                {!isCashOpen ? '⚠️ Caja Cerrada (Abre turno en Caja antes de cobrar)' : `Cobrar $${grandTotal.toLocaleString()} & Generar Factura`}
+                {!isCashOpen
+                  ? '⚠️ Caja Cerrada (Abre turno en Caja antes de cobrar)'
+                  : autoPrintOnPay
+                  ? `Cobrar $${grandTotal.toLocaleString()} & Imprimir Factura`
+                  : `Cobrar $${grandTotal.toLocaleString()} & Generar Factura`}
               </Button>
             </Grid>
           </Grid>
