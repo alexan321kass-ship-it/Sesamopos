@@ -336,14 +336,23 @@ export default function MainLayout() {
     }
   }, [user, location.pathname, navigate]);
 
-  // Escáner global de código de barras: desde cualquier módulo redirige automáticamente al POS y agrega el producto
+  // Escáner global de código de barras: desde cualquier módulo redirige automáticamente la pantalla completa al POS y agrega el producto
   const canUsePosScanner = Boolean(user) && !['COCINA', 'REPARTIDOR', 'INVENTARIO'].includes(user?.role || '');
   useBarcodeScanner({
     enabled: canUsePosScanner && location.pathname !== '/pos',
     ignoreDialogInputs: true,
     onScan: (code) => {
+      if (document.activeElement instanceof HTMLElement) {
+        document.activeElement.blur();
+      }
+      setMobileOpen(false);
       usePosStore.getState().enqueueBarcodeScan(code);
       navigate('/pos');
+      setTimeout(() => {
+        if (!window.location.hash.includes('/pos')) {
+          window.location.hash = '#/pos';
+        }
+      }, 10);
     },
   });
 

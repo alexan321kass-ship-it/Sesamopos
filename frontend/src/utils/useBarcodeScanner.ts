@@ -21,6 +21,7 @@ export const useBarcodeScanner = ({
 }: BarcodeScannerOptions) => {
   const bufferRef = useRef<string>('');
   const lastKeyTimeRef = useRef<number>(0);
+  const suppressEnterKeyUpRef = useRef<boolean>(false);
   const onScanRef = useRef(onScan);
 
   useEffect(() => {
@@ -55,10 +56,19 @@ export const useBarcodeScanner = ({
 
         // Solo despachar si la ráfaga ocurrió recientemente (< 2 segundos) y cumple longitud mínima
         if (code.length >= minChars && timeDiff <= 2000) {
-          if (isInput) {
-            e.preventDefault();
-            e.stopPropagation();
+          // SIEMPRE bloquear la propagación del Enter de la pistola para que NO haga clic
+          // accidental en botones enfocados del menú lateral (ListItemButton) que devuelvan la pantalla atrás
+          e.preventDefault();
+          e.stopPropagation();
+          if (typeof e.stopImmediatePropagation === 'function') {
+            e.stopImmediatePropagation();
           }
+          suppressEnterKeyUpRef.current = true;
+
+          if (!isInput && document.activeElement instanceof HTMLElement) {
+            document.activeElement.blur();
+          }
+
           onScanRef.current(code);
         }
         return;
@@ -79,9 +89,22 @@ export const useBarcodeScanner = ({
       }
     };
 
+    const handleKeyUp = (e: KeyboardEvent) => {
+      if (suppressEnterKeyUpRef.current && (e.key === 'Enter' || e.code === 'NumpadEnter' || e.keyCode === 13)) {
+        suppressEnterKeyUpRef.current = false;
+        e.preventDefault();
+        e.stopPropagation();
+        if (typeof e.stopImmediatePropagation === 'function') {
+          e.stopImmediatePropagation();
+        }
+      }
+    };
+
     window.addEventListener('keydown', handleKeyDown, true);
+    window.addEventListener('keyup', handleKeyUp, true);
     return () => {
       window.removeEventListener('keydown', handleKeyDown, true);
+      window.removeEventListener('keyup', handleKeyUp, true);
     };
   }, [minChars, maxIntervalMs, enabled, ignoreDialogInputs]);
 };
