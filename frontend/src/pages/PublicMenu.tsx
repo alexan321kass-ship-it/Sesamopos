@@ -30,6 +30,7 @@ import {
   AccessTime as TimeIcon,
   Spa as VeganIcon,
   Restaurant as RestaurantIcon,
+  Storefront as StorefrontIcon,
   Login as LoginIcon,
   WineBar as WineIcon,
   Info as InfoIcon
@@ -37,6 +38,7 @@ import {
 import { mockApi } from '../services/mockApi';
 import { Product, Category, StoreSettings } from '../types';
 import { SESAMO_LOGO_DATA_URL } from '../assets/logoBase64';
+import { isStoreProduct } from '../utils/productUtils';
 
 export default function PublicMenu() {
   const navigate = useNavigate();
@@ -46,7 +48,8 @@ export default function PublicMenu() {
   const [categories, setCategories] = useState<Category[]>([]);
   const [settings, setSettings] = useState<StoreSettings | null>(null);
 
-  // Filters State
+  // Filters State (Restaurante es la vista principal por defecto)
+  const [activeSection, setActiveSection] = useState<'RESTAURANTE' | 'TIENDA'>('RESTAURANTE');
   const [selectedCategory, setSelectedCategory] = useState<string>('ALL');
   const [searchTerm, setSearchTerm] = useState<string>('');
   const [selectedTag, setSelectedTag] = useState<string>('ALL');
@@ -84,10 +87,48 @@ export default function PublicMenu() {
     }
   };
 
+  // Mapa de nombres de categorías para clasificar Restaurante vs Tienda
+  const categoryNameMap = useMemo(() => {
+    const map = new Map<string, string>();
+    (categories || []).forEach(c => {
+      if (c && c.id) map.set(c.id, c.name || '');
+    });
+    return map;
+  }, [categories]);
+
+  const restaurantProducts = useMemo(() => {
+    return (products || []).filter(p => p && !isStoreProduct(p, categoryNameMap.get(p.categoryId)));
+  }, [products, categoryNameMap]);
+
+  const storeProducts = useMemo(() => {
+    return (products || []).filter(p => p && isStoreProduct(p, categoryNameMap.get(p.categoryId)));
+  }, [products, categoryNameMap]);
+
+  const sectionProducts = activeSection === 'TIENDA' ? storeProducts : restaurantProducts;
+
+  const sectionCategories = useMemo(() => {
+    return (categories || []).filter(cat => {
+      if (!cat) return false;
+      const isStoreCat = /tienda|despensa|minimarket/i.test(cat.name || '');
+      const hasSectionItems = sectionProducts.some(p => p.categoryId === cat.id);
+      if (activeSection === 'TIENDA') {
+        return isStoreCat || hasSectionItems;
+      }
+      return !isStoreCat && (hasSectionItems || !isStoreCat);
+    });
+  }, [categories, sectionProducts, activeSection]);
+
+  const handleChangeSection = (section: 'RESTAURANTE' | 'TIENDA') => {
+    setActiveSection(section);
+    setSelectedCategory('ALL');
+    setSelectedTag('ALL');
+    setSearchTerm('');
+  };
+
   // Filtered Products con validación robusta contra nulos
   const filteredProducts = useMemo(() => {
-    if (!Array.isArray(products)) return [];
-    return products.filter(product => {
+    if (!Array.isArray(sectionProducts)) return [];
+    return sectionProducts.filter(product => {
       if (!product) return false;
       const matchesCategory = selectedCategory === 'ALL' || product.categoryId === selectedCategory;
       const search = (searchTerm || '').trim().toLowerCase();
@@ -112,7 +153,7 @@ export default function PublicMenu() {
 
       return matchesCategory && matchesSearch && matchesTag;
     });
-  }, [products, selectedCategory, searchTerm, selectedTag]);
+  }, [sectionProducts, selectedCategory, searchTerm, selectedTag]);
 
   // Modal Handlers
   const handleOpenDetailModal = (product: Product) => {
@@ -144,7 +185,7 @@ export default function PublicMenu() {
             {/* Brand Logo & Name */}
             <Box
               sx={{ display: 'flex', alignItems: 'center', gap: 1.8, cursor: 'pointer' }}
-              onClick={() => { setSelectedCategory('ALL'); setSearchTerm(''); setSelectedTag('ALL'); }}
+              onClick={() => handleChangeSection('RESTAURANTE')}
             >
               <Box
                 component="img"
@@ -209,7 +250,7 @@ export default function PublicMenu() {
         }}
       >
         <Container maxWidth="xl">
-          <Box sx={{ maxWidth: 780 }}>
+          <Box sx={{ maxWidth: 820 }}>
             <Typography
               variant="h2"
               component="h1"
@@ -219,12 +260,14 @@ export default function PublicMenu() {
                 lineHeight: 1.12,
                 letterSpacing: '-0.03em',
                 mb: 1.5,
-                background: 'linear-gradient(135deg, #ffffff 0%, #e2e8f0 60%, #bef264 100%)',
+                background: activeSection === 'TIENDA'
+                  ? 'linear-gradient(135deg, #ffffff 0%, #fef3c7 60%, #fbbf24 100%)'
+                  : 'linear-gradient(135deg, #ffffff 0%, #e2e8f0 60%, #bef264 100%)',
                 WebkitBackgroundClip: 'text',
                 WebkitTextFillColor: 'transparent'
               }}
             >
-              Nuestra Carta
+              {activeSection === 'TIENDA' ? 'Nuestra Tienda' : 'Nuestra Carta'}
             </Typography>
 
             <Typography
@@ -236,24 +279,87 @@ export default function PublicMenu() {
                 mb: 2.5
               }}
             >
-              Explora nuestras creaciones con fotografías de alta calidad, maridajes sugeridos e información nutricional. Toca cualquier platillo para conocer su ficha completa.
+              {activeSection === 'TIENDA'
+                ? 'Productos de tienda, bebidas y despensa listos para llevar o disfrutar en el momento. Toca cualquier producto para ver su detalle.'
+                : 'Explora nuestras creaciones de restaurante con fotografías de alta calidad, maridajes sugeridos e información nutricional. Toca cualquier plato para conocer su ficha completa.'}
             </Typography>
 
             {/* Location & Time Info */}
-            <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2.5} sx={{ color: '#cbd5e1' }}>
+            <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2.5} sx={{ color: '#cbd5e1', mb: 3 }}>
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.8 }}>
-                <LocationIcon sx={{ color: '#84cc16', fontSize: 18 }} />
+                <LocationIcon sx={{ color: activeSection === 'TIENDA' ? '#f59e0b' : '#84cc16', fontSize: 18 }} />
                 <Typography variant="body2" sx={{ fontWeight: 600 }}>
                   {settings?.address || 'Sésamo'}
                 </Typography>
               </Box>
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.8 }}>
-                <TimeIcon sx={{ color: '#84cc16', fontSize: 18 }} />
+                <TimeIcon sx={{ color: activeSection === 'TIENDA' ? '#f59e0b' : '#84cc16', fontSize: 18 }} />
                 <Typography variant="body2" sx={{ fontWeight: 600 }}>
                   Horario: 12:00 PM - 10:30 PM
                 </Typography>
               </Box>
             </Stack>
+
+            {/* Selector Principal: Restaurante (Principal) vs Tienda */}
+            <Box
+              sx={{
+                display: 'inline-flex',
+                p: 0.7,
+                borderRadius: '18px',
+                bgcolor: 'rgba(20, 32, 15, 0.9)',
+                border: '1px solid rgba(132, 204, 22, 0.22)',
+                gap: 0.8,
+                flexWrap: 'wrap',
+              }}
+            >
+              <Button
+                onClick={() => handleChangeSection('RESTAURANTE')}
+                startIcon={<RestaurantIcon />}
+                sx={{
+                  px: { xs: 2.2, sm: 3 },
+                  py: 1.1,
+                  borderRadius: '14px',
+                  fontWeight: 900,
+                  fontSize: { xs: '0.88rem', sm: '0.96rem' },
+                  textTransform: 'none',
+                  color: activeSection === 'RESTAURANTE' ? '#ffffff' : '#94a3b8',
+                  background: activeSection === 'RESTAURANTE'
+                    ? 'linear-gradient(135deg, #16a34a 0%, #65a30d 100%)'
+                    : 'transparent',
+                  boxShadow: activeSection === 'RESTAURANTE' ? '0 6px 20px rgba(22, 163, 74, 0.4)' : 'none',
+                  '&:hover': {
+                    bgcolor: activeSection === 'RESTAURANTE' ? '#15803d' : 'rgba(255,255,255,0.06)',
+                    color: '#ffffff',
+                  },
+                }}
+              >
+                Restaurante ({restaurantProducts.length})
+              </Button>
+
+              <Button
+                onClick={() => handleChangeSection('TIENDA')}
+                startIcon={<StorefrontIcon />}
+                sx={{
+                  px: { xs: 2.2, sm: 3 },
+                  py: 1.1,
+                  borderRadius: '14px',
+                  fontWeight: 900,
+                  fontSize: { xs: '0.88rem', sm: '0.96rem' },
+                  textTransform: 'none',
+                  color: activeSection === 'TIENDA' ? '#ffffff' : '#94a3b8',
+                  background: activeSection === 'TIENDA'
+                    ? 'linear-gradient(135deg, #d97706 0%, #b45309 100%)'
+                    : 'transparent',
+                  boxShadow: activeSection === 'TIENDA' ? '0 6px 20px rgba(217, 119, 6, 0.4)' : 'none',
+                  '&:hover': {
+                    bgcolor: activeSection === 'TIENDA' ? '#b45309' : 'rgba(255,255,255,0.06)',
+                    color: '#ffffff',
+                  },
+                }}
+              >
+                Tienda ({storeProducts.length})
+              </Button>
+            </Box>
           </Box>
         </Container>
       </Box>
@@ -266,14 +372,18 @@ export default function PublicMenu() {
         <Box sx={{ mb: 2.5 }}>
           <TextField
             fullWidth
-            placeholder="Buscar por platillo, ingrediente, vino o término (ej. Solomito, Risotto, Bowl, Mojito...)"
+            placeholder={
+              activeSection === 'TIENDA'
+                ? 'Buscar producto de tienda, bebida, snack...'
+                : 'Buscar por plato, ingrediente o bebida...'
+            }
             value={searchTerm}
             onChange={e => setSearchTerm(e.target.value)}
             slotProps={{
               input: {
                 startAdornment: (
                   <InputAdornment position="start">
-                    <SearchIcon sx={{ color: '#84cc16' }} />
+                    <SearchIcon sx={{ color: activeSection === 'TIENDA' ? '#f59e0b' : '#84cc16' }} />
                   </InputAdornment>
                 ),
                 endAdornment: searchTerm ? (
@@ -288,9 +398,11 @@ export default function PublicMenu() {
                   borderRadius: '16px',
                   color: '#ffffff',
                   fontSize: '0.98rem',
-                  border: '1px solid rgba(132, 204, 22, 0.22)',
+                  border: activeSection === 'TIENDA'
+                    ? '1px solid rgba(245, 158, 11, 0.28)'
+                    : '1px solid rgba(132, 204, 22, 0.22)',
                   '& fieldset': { border: 'none' },
-                  '&:hover': { borderColor: '#84cc16' }
+                  '&:hover': { borderColor: activeSection === 'TIENDA' ? '#f59e0b' : '#84cc16' }
                 }
               }
             }}
@@ -310,7 +422,11 @@ export default function PublicMenu() {
             }}
           >
             <Chip
-              label={`⭐ Toda la Carta (${products.length})`}
+              label={
+                activeSection === 'TIENDA'
+                  ? `🛒 Toda la Tienda (${sectionProducts.length})`
+                  : `🍽️ Toda la Carta (${sectionProducts.length})`
+              }
               clickable
               onClick={() => setSelectedCategory('ALL')}
               sx={{
@@ -319,15 +435,23 @@ export default function PublicMenu() {
                 borderRadius: '14px',
                 fontWeight: 800,
                 fontSize: '0.88rem',
-                bgcolor: selectedCategory === 'ALL' ? '#16a34a' : 'rgba(20, 32, 15, 0.7)',
+                bgcolor: selectedCategory === 'ALL'
+                  ? (activeSection === 'TIENDA' ? '#d97706' : '#16a34a')
+                  : 'rgba(20, 32, 15, 0.7)',
                 color: '#ffffff',
                 border: selectedCategory === 'ALL' ? 'none' : '1px solid rgba(255,255,255,0.08)',
-                boxShadow: selectedCategory === 'ALL' ? '0 4px 14px rgba(22, 163, 74, 0.35)' : 'none',
-                '&:hover': { bgcolor: selectedCategory === 'ALL' ? '#15803d' : 'rgba(132, 204, 22, 0.18)' }
+                boxShadow: selectedCategory === 'ALL'
+                  ? (activeSection === 'TIENDA' ? '0 4px 14px rgba(217, 119, 6, 0.35)' : '0 4px 14px rgba(22, 163, 74, 0.35)')
+                  : 'none',
+                '&:hover': {
+                  bgcolor: selectedCategory === 'ALL'
+                    ? (activeSection === 'TIENDA' ? '#b45309' : '#15803d')
+                    : 'rgba(132, 204, 22, 0.18)'
+                }
               }}
             />
-            {categories.map(cat => {
-              const count = products.filter(p => p.categoryId === cat.id).length;
+            {sectionCategories.map(cat => {
+              const count = sectionProducts.filter(p => p.categoryId === cat.id).length;
               return (
                 <Chip
                   key={cat.id}
@@ -340,11 +464,19 @@ export default function PublicMenu() {
                     borderRadius: '14px',
                     fontWeight: 800,
                     fontSize: '0.88rem',
-                    bgcolor: selectedCategory === cat.id ? '#16a34a' : 'rgba(20, 32, 15, 0.7)',
+                    bgcolor: selectedCategory === cat.id
+                      ? (activeSection === 'TIENDA' ? '#d97706' : '#16a34a')
+                      : 'rgba(20, 32, 15, 0.7)',
                     color: '#ffffff',
                     border: selectedCategory === cat.id ? 'none' : '1px solid rgba(255,255,255,0.08)',
-                    boxShadow: selectedCategory === cat.id ? '0 4px 14px rgba(22, 163, 74, 0.35)' : 'none',
-                    '&:hover': { bgcolor: selectedCategory === cat.id ? '#15803d' : 'rgba(132, 204, 22, 0.18)' }
+                    boxShadow: selectedCategory === cat.id
+                      ? (activeSection === 'TIENDA' ? '0 4px 14px rgba(217, 119, 6, 0.35)' : '0 4px 14px rgba(22, 163, 74, 0.35)')
+                      : 'none',
+                    '&:hover': {
+                      bgcolor: selectedCategory === cat.id
+                        ? (activeSection === 'TIENDA' ? '#b45309' : '#15803d')
+                        : 'rgba(132, 204, 22, 0.18)'
+                    }
                   }}
                 />
               );
@@ -352,10 +484,11 @@ export default function PublicMenu() {
           </Stack>
         </Box>
 
-        {/* Dietary / Preference Quick Filter Tabs */}
+        {/* Dietary / Preference Quick Filter Tabs (Solo en Restaurante) */}
+        {activeSection === 'RESTAURANTE' && (
         <Box sx={{ display: 'flex', gap: 1, mb: 3.5, flexWrap: 'wrap' }}>
           <Chip
-            label="Todos los Platillos"
+            label="Todos los Platos"
             size="small"
             clickable
             onClick={() => setSelectedTag('ALL')}
@@ -404,6 +537,7 @@ export default function PublicMenu() {
             }}
           />
         </Box>
+        )}
 
         {/* ============================================================ */}
         {/* DISH CARDS GRID                                              */}
@@ -415,25 +549,40 @@ export default function PublicMenu() {
               textAlign: 'center',
               bgcolor: 'rgba(20, 32, 15, 0.5)',
               borderRadius: '24px',
-              border: '1px dashed rgba(132, 204, 22, 0.25)'
+              border: activeSection === 'TIENDA'
+                ? '1px dashed rgba(245, 158, 11, 0.35)'
+                : '1px dashed rgba(132, 204, 22, 0.25)'
             }}
           >
-            <RestaurantIcon sx={{ fontSize: 52, color: '#65a30d', mb: 1.5 }} />
+            {activeSection === 'TIENDA' ? (
+              <StorefrontIcon sx={{ fontSize: 52, color: '#f59e0b', mb: 1.5 }} />
+            ) : (
+              <RestaurantIcon sx={{ fontSize: 52, color: '#65a30d', mb: 1.5 }} />
+            )}
             <Typography variant="h6" sx={{ color: '#ffffff', fontWeight: 800, mb: 1 }}>
-              {products.length === 0 ? 'Carta de Menú en Preparación' : 'No se encontraron platillos con esos criterios'}
+              {sectionProducts.length === 0
+                ? (activeSection === 'TIENDA' ? 'Productos de Tienda Próximamente' : 'Carta de Restaurante en Preparación')
+                : (activeSection === 'TIENDA' ? 'No se encontraron productos de tienda' : 'No se encontraron platos con esos criterios')}
             </Typography>
             <Typography variant="body2" sx={{ color: '#94a3b8', mb: 2.5 }}>
-              {products.length === 0 
-                ? 'El restaurante está preparando y dando de alta los platillos de su carta. ¡Visítanos pronto!' 
+              {sectionProducts.length === 0
+                ? (activeSection === 'TIENDA'
+                    ? 'Aún no hay productos publicados en la sección de Tienda.'
+                    : 'El restaurante está preparando los platos de su carta. ¡Visítanos pronto!')
                 : 'Intenta buscando con otra palabra o quitando los filtros de categoría.'}
             </Typography>
-            {products.length > 0 && (
+            {sectionProducts.length > 0 && (
               <Button
                 variant="outlined"
                 onClick={() => { setSelectedCategory('ALL'); setSearchTerm(''); setSelectedTag('ALL'); }}
-                sx={{ color: '#84cc16', borderColor: '#84cc16', borderRadius: '12px', fontWeight: 700 }}
+                sx={{
+                  color: activeSection === 'TIENDA' ? '#f59e0b' : '#84cc16',
+                  borderColor: activeSection === 'TIENDA' ? '#f59e0b' : '#84cc16',
+                  borderRadius: '12px',
+                  fontWeight: 700
+                }}
               >
-                Ver Toda la Carta
+                {activeSection === 'TIENDA' ? 'Ver Toda la Tienda' : 'Ver Toda la Carta'}
               </Button>
             )}
           </Paper>
