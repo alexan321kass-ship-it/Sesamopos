@@ -396,9 +396,26 @@ export default function RecipesScreen() {
     };
   }, [products, inventory]);
 
-  // Aggregated KPI summary
+  // Fichas técnicas REALMENTE activas y configuradas (con ingredientes y sin estado PENDIENTE ni productos borrados)
+  const activeRecipes = useMemo(() => {
+    return (recipes || []).filter(r => {
+      if (!r) return false;
+      const isConfigured =
+        Array.isArray(r.ingredients) &&
+        r.ingredients.length > 0 &&
+        (r as any).difficulty !== 'PENDIENTE';
+      if (!isConfigured) return false;
+      if (r.recipeType !== 'SUB_RECETA' && r.productId && products.length > 0) {
+        const existsInCatalog = products.some(p => p && String(p.id) === String(r.productId) && p.isActive !== false);
+        if (!existsInCatalog) return false;
+      }
+      return true;
+    });
+  }, [recipes, products]);
+
+  // Aggregated KPI summary (solo sobre fichas activas reales)
   const summaryKPIs = useMemo(() => {
-    if (recipes.length === 0) {
+    if (activeRecipes.length === 0) {
       return { totalRecipes: 0, avgCost: 0, avgMargin: 0, avgFoodCost: 0, criticalCount: 0, healthyCount: 0 };
     }
 
@@ -408,7 +425,7 @@ export default function RecipesScreen() {
     let criticalCount = 0;
     let healthyCount = 0;
 
-    recipes.forEach(r => {
+    activeRecipes.forEach(r => {
       const fin = getRecipeFinancials(r);
       totalCostAccum += fin.totalCost;
       totalMarginPctAccum += fin.grossMarginPercent;
@@ -421,32 +438,28 @@ export default function RecipesScreen() {
     });
 
     return {
-      totalRecipes: recipes.length,
-      avgCost: Math.round(totalCostAccum / recipes.length),
-      avgMargin: +(totalMarginPctAccum / recipes.length).toFixed(1),
-      avgFoodCost: +(totalFoodCostPctAccum / recipes.length).toFixed(1),
+      totalRecipes: activeRecipes.length,
+      avgCost: Math.round(totalCostAccum / activeRecipes.length),
+      avgMargin: +(totalMarginPctAccum / activeRecipes.length).toFixed(1),
+      avgFoodCost: +(totalFoodCostPctAccum / activeRecipes.length).toFixed(1),
       criticalCount,
       healthyCount
     };
-  }, [recipes, getRecipeFinancials]);
+  }, [activeRecipes, getRecipeFinancials]);
 
   // Categories list
   const categories = useMemo(() => {
     const set = new Set<string>();
-    recipes.forEach(r => {
+    activeRecipes.forEach(r => {
       if (r.category) set.add(r.category);
     });
     return Array.from(set);
-  }, [recipes]);
+  }, [activeRecipes]);
 
-  // Filtered recipes (excluyendo recetas vacías PENDIENTE que pertenezcan a productos de Tienda)
+  // Filtered recipes (solo fichas activas reales)
   const filteredRecipes = useMemo(() => {
-    return recipes.filter(r => {
+    return activeRecipes.filter(r => {
       const fin = getRecipeFinancials(r);
-      const isStore = isStoreProd(fin.product);
-      const isEmptyPending = (!r.ingredients || r.ingredients.length === 0) && (r as any).difficulty === 'PENDIENTE';
-      if (isStore && isEmptyPending) return false;
-
       const prodName = fin.product?.name?.toLowerCase() || r.productName?.toLowerCase() || '';
       const matchesSearch = prodName.includes(searchQuery.toLowerCase()) ||
         (r.preparationInstructions?.toLowerCase().includes(searchQuery.toLowerCase())) ||
@@ -477,11 +490,11 @@ export default function RecipesScreen() {
 
       return true;
     });
-  }, [recipes, inventory, searchQuery, selectedCategory, selectedType, marginFilter, getRecipeFinancials, isStoreProd]);
+  }, [activeRecipes, inventory, searchQuery, selectedCategory, selectedType, marginFilter, getRecipeFinancials]);
 
   // Open Create Modal
   const handleOpenCreateModal = () => {
-    const existingProductIds = new Set(recipes.map(r => String(r.productId)));
+    const existingProductIds = new Set(activeRecipes.map(r => String(r.productId)));
     const availableProduct =
       products.find(p => !isStoreProd(p) && !existingProductIds.has(String(p.id))) ||
       products.find(p => !isStoreProd(p));
@@ -1377,7 +1390,7 @@ export default function RecipesScreen() {
             '& .MuiTabs-indicator': { bgcolor: '#84cc16', height: 3, borderRadius: '3px 3px 0 0' }
           }}
         >
-          <Tab label={`📋 Fichas Activas (${recipes.length})`} />
+          <Tab label={`📋 Fichas Activas (${activeRecipes.length})`} />
           <Tab
             label={
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
@@ -1506,7 +1519,7 @@ export default function RecipesScreen() {
           </Paper>
 
           {/* EMPTY STATE CUANDO NO HAY RECETAS */}
-          {recipes.length === 0 ? (
+          {activeRecipes.length === 0 ? (
             <Paper
               elevation={0}
               sx={{
@@ -2301,7 +2314,7 @@ export default function RecipesScreen() {
             </Typography>
           </Box>
 
-          {recipes.length === 0 ? (
+          {activeRecipes.length === 0 ? (
             <Paper elevation={0} sx={{ p: 4, textAlign: 'center', borderRadius: '18px', border: '1px solid #e2e8f0', bgcolor: '#ffffff' }}>
               <Typography variant="h6" sx={{ fontWeight: 800, mb: 1 }}>
                 Aún no hay recetas registradas para auditar
@@ -2319,12 +2332,12 @@ export default function RecipesScreen() {
               <Grid size={{ xs: 12, md: 8 }}>
                 <Paper elevation={0} sx={{ p: 2.5, borderRadius: '18px', border: '1px solid #e2e8f0', bgcolor: '#ffffff', height: '100%' }}>
                   <Typography variant="subtitle1" sx={{ fontWeight: 900, color: '#1e290b', mb: 2 }}>
-                    Food Cost % por Platillo (Target &lt; 35%):
+                    Food Cost % por Plato (Target &lt; 35%):
                   </Typography>
                   <Box sx={{ width: '100%', height: 320 }}>
                     <ResponsiveContainer width="100%" height="100%">
                       <BarChart
-                        data={recipes.map(r => {
+                        data={activeRecipes.map(r => {
                           const fin = getRecipeFinancials(r);
                           return {
                             name: (fin.product?.name || r.productName || '').slice(0, 16),
@@ -2338,7 +2351,7 @@ export default function RecipesScreen() {
                         <YAxis tick={{ fontSize: 11 }} unit="%" domain={[0, 60]} />
                         <RechartsTooltip formatter={(val: any) => [`${val}%`, 'Food Cost']} />
                         <Bar dataKey="foodCost" radius={[6, 6, 0, 0]}>
-                          {recipes.map((r, idx) => {
+                          {activeRecipes.map((r, idx) => {
                             const fin = getRecipeFinancials(r);
                             return (
                               <Cell key={`cell-${idx}`} fill={fin.foodCostPercent <= 30 ? '#16a34a' : fin.foodCostPercent <= 35 ? '#f59e0b' : '#ef4444'} />
@@ -2358,7 +2371,7 @@ export default function RecipesScreen() {
                     Platos con Mayor Margen ($):
                   </Typography>
                   <Stack spacing={1.2}>
-                    {[...recipes]
+                    {[...activeRecipes]
                       .map(r => ({ recipe: r, fin: getRecipeFinancials(r) }))
                       .sort((a, b) => b.fin.grossMargin - a.fin.grossMargin)
                       .slice(0, 5)
