@@ -165,13 +165,20 @@ export default function Dashboard() {
 
   // Find active order for a table (En autoservicio, PAGADO sigue activo mientras están en mesa)
   const getActiveOrderForTable = (table: Table): Order | undefined => {
+    if (table.status === 'DISPONIBLE') return undefined;
+    if (table.currentOrderId) {
+      const byCurrentId = orders.find(
+        (o) =>
+          (o.id === table.currentOrderId || o.orderNumber === table.currentOrderId) &&
+          o.status !== 'CANCELADO'
+      );
+      if (byCurrentId) return byCurrentId;
+    }
     return orders.find(
       (o) =>
-        (o.id === table.currentOrderId ||
-          o.orderNumber === table.currentOrderId ||
-          o.tableId === table.id ||
-          o.tableId === table.number.toString()) &&
-        o.status !== 'CANCELADO'
+        (o.tableId === table.id || o.tableId === table.number.toString()) &&
+        o.status !== 'CANCELADO' &&
+        o.status !== 'PAGADO'
     );
   };
 

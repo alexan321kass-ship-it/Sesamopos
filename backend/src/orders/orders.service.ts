@@ -27,8 +27,8 @@ export class OrdersService {
     };
     await this.db.addOne('orders', newOrder);
 
-    // Auto-descargue de inventario en backend para productos y recetas
-    if (Array.isArray(newOrder.items) && newOrder.items.length > 0) {
+    // Auto-descargue de inventario en backend solo si el frontend no lo descontó ya (evita doble descuento)
+    if (!orderData.inventoryAlreadyDeducted && Array.isArray(newOrder.items) && newOrder.items.length > 0) {
       await this.deductInventoryForOrder(newOrder.items);
     }
 
@@ -62,14 +62,13 @@ export class OrdersService {
 
         const invItem = inventory.find(inv =>
           String(inv.id) === pId ||
-          (inv.name && inv.name.toLowerCase().trim() === pName) ||
-          (inv.code && item.sku && inv.code.toLowerCase() === item.sku.toLowerCase()) ||
-          (pName && inv.name && pName.includes(inv.name.toLowerCase().trim())) ||
-          (pName && inv.name && inv.name.toLowerCase().trim().includes(pName))
+          (inv.name && pName && inv.name.toLowerCase().trim() === pName) ||
+          (inv.code && item.sku && inv.code.trim().toLowerCase() === String(item.sku).trim().toLowerCase())
         );
 
         if (invItem) {
-          const newStock = Math.max(0, parseFloat(((Number(invItem.currentStock) || 0) - itemQty).toFixed(3)));
+          const newStock = Math.max(0, parseFloat(((Number(invItem.currentStock) || 0) - itemQty).toFixed(4)));
+          invItem.currentStock = newStock;
           await this.db.updateOne('inventory', String(invItem.id), (curr: any) => ({
             ...curr,
             currentStock: newStock,
@@ -101,7 +100,9 @@ export class OrdersService {
   }
 
   async update(id: string, updateData: any) {
+    let previousStatus: string | undefined;
     const updated = await this.db.updateOne<any>('orders', id, item => {
+      previousStatus = item.status;
       const isPaid = updateData.status === 'PAGADO';
       const paidAt = isPaid ? (updateData.paidAt || item.paidAt || Date.now()) : (updateData.paidAt !== undefined ? updateData.paidAt : item.paidAt);
       return {
@@ -120,7 +121,7 @@ export class OrdersService {
         } else if (updateData.status === 'EN_COCINA' || updateData.status === 'EN_PREPARACION') {
           tables[tIndex].status = 'OCUPADA';
         } else if (updateData.status === 'PAGADO') {
-          if (updated.status === 'ENTREGADO') {
+          if (previousStatus === 'ENTREGADO') {
             tables[tIndex].status = 'DISPONIBLE';
             tables[tIndex].currentOrderId = null;
           }

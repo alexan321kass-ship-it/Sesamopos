@@ -82,7 +82,7 @@ export const usePosStore = create<PosState>((set, get) => ({
     const unitPrice = product.price + modifiersTotal;
     const isStore = isStoreProduct(product);
     const newItem: OrderItem = {
-      id: Date.now().toString(),
+      id: `${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
       productId: product.id,
       productName: product.name,
       quantity,

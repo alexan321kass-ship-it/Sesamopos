@@ -202,9 +202,7 @@ export default function BillingModal({ open, onClose, order, table, onPaymentSuc
     }
   }, [open, order]);
 
-  if (!order) return null;
-
-  const subtotal = order.subtotal || order.items.reduce((s, i) => s + i.totalPrice, 0);
+  const subtotal = order ? (order.subtotal || (order.items || []).reduce((s, i) => s + i.totalPrice, 0)) : 0;
 
   let taxRate = 0;
   let taxLabel = 'Exento (0%)';
@@ -220,7 +218,23 @@ export default function BillingModal({ open, onClose, order, table, onPaymentSuc
   const tip = Math.round(subtotal * (Math.max(0, tipPercentage) / 100));
   const grandTotal = Math.max(0, subtotal + tax + tip - discountAmount);
 
-  const changeGiven = Math.max(0, cashReceived - grandTotal);
+  // Mantener sincronizado el desglose de pago MIXTO cuando cambie propina o descuento
+  useEffect(() => {
+    if (!open || !order) return;
+    setCashPart((prevCash) => {
+      const clampedCash = Math.max(0, Math.min(prevCash, grandTotal));
+      setCardPart(Math.max(0, grandTotal - clampedCash));
+      return clampedCash;
+    });
+  }, [grandTotal, open, order]);
+
+  if (!order) return null;
+
+  const rawCashDiff = cashReceived - grandTotal;
+  const isCashInsufficient = paymentMethod === 'EFECTIVO' && cashReceived < grandTotal;
+  const changeGiven = Math.max(0, rawCashDiff);
+  const mixedTotal = (Number(cashPart) || 0) + (Number(cardPart) || 0);
+  const isMixedInsufficient = paymentMethod === 'MIXTO' && mixedTotal < grandTotal;
   const splitPerPerson = splitDiners > 0 ? Math.round(grandTotal / splitDiners) : grandTotal;
 
   const handleQuickCash = (amount: number) => {
@@ -236,6 +250,17 @@ export default function BillingModal({ open, onClose, order, table, onPaymentSuc
     const activeReg = await mockApi.cash.getCurrentRegister();
     if (!activeReg || !activeReg.isOpen) {
       alert('⚠️ La Caja Registradora se encuentra CERRADA.\n\nPor favor abre la caja e ingresa la base inicial en el módulo de "Caja & Turno" antes de realizar cobros.');
+      return;
+    }
+
+    if (paymentMethod === 'EFECTIVO' && cashReceived < grandTotal) {
+      alert(`⚠️ Efectivo Insuficiente:\n\nEl total a cobrar es $${grandTotal.toLocaleString()}, pero solo ingresaste $${cashReceived.toLocaleString()}.\nFaltan $${(grandTotal - cashReceived).toLocaleString()}.`);
+      return;
+    }
+
+    if (paymentMethod === 'MIXTO' && ((Number(cashPart) || 0) + (Number(cardPart) || 0)) < grandTotal) {
+      const missing = grandTotal - ((Number(cashPart) || 0) + (Number(cardPart) || 0));
+      alert(`⚠️ Pago Mixto Incompleto:\n\nLa suma de Efectivo + Tarjeta/Digital debe cubrir el total de $${grandTotal.toLocaleString()}.\nFaltan $${missing.toLocaleString()}.`);
       return;
     }
     const invoiceNum = `FACT-${Math.floor(100000 + Math.random() * 900000)}`;
@@ -266,10 +291,14 @@ export default function BillingModal({ open, onClose, order, table, onPaymentSuc
     };
 
     try {
+      const isAlreadyServed = order.status === 'ENTREGADO';
+      const normalizedItems = (order.items || []).map(item =>
+        isAlreadyServed ? { ...item, isDelivered: true } : item
+      );
       const paymentData = {
         status: 'PAGADO' as const,
         paymentMethod,
-        items: order.items || [],
+        items: normalizedItems,
         registerId: activeReg.id,
         paidAt: Date.now(),
         paidBy: user?.name || 'Laura Gómez (Cajera)',
@@ -328,16 +357,17 @@ export default function BillingModal({ open, onClose, order, table, onPaymentSuc
       const tableIdAssigned = table?.id || order.tableId;
       if (tableIdAssigned && String(tableIdAssigned).toLowerCase() !== 'barra') {
         try {
-          const isAlreadyServed = order.status === 'ENTREGADO';
           await mockApi.tables.updateStatus(tableIdAssigned, isAlreadyServed ? 'DISPONIBLE' : 'OCUPADA');
         } catch (e) {
           console.warn('No se pudo actualizar la mesa:', e);
         }
       }
 
-      // Notificar a KDS Cocina en vivo con sonido campana
-      playKitchenBellSound();
-      notifyRealtimeEvent('sesamo_order_created');
+      // Solo sonar campana y notificar nueva comanda a KDS si el pedido NO estaba ya servido
+      if (!isAlreadyServed) {
+        playKitchenBellSound();
+        notifyRealtimeEvent('sesamo_order_created');
+      }
       notifyRealtimeEvent('sesamo_orders_updated');
       notifyRealtimeEvent('sesamo_cash_updated');
 
@@ -1193,12 +1223,12 @@ export default function BillingModal({ open, onClose, order, table, onPaymentSuc
                       />
                     </Grid>
                     <Grid size={{ xs: 6 }}>
-                      <Box sx={{ p: 1.5, borderRadius: '12px', bgcolor: changeGiven >= 0 ? '#ecfccb' : '#fee2e2', border: `1px solid ${changeGiven >= 0 ? '#65a30d' : '#ef4444'}` }}>
-                        <Typography variant="caption" sx={{ fontWeight: 800, color: changeGiven >= 0 ? '#4d7c0f' : '#b91c1c' }}>
-                          Vueltas a Entregar:
+                      <Box sx={{ p: 1.5, borderRadius: '12px', bgcolor: !isCashInsufficient ? '#ecfccb' : '#fee2e2', border: `1px solid ${!isCashInsufficient ? '#65a30d' : '#ef4444'}` }}>
+                        <Typography variant="caption" sx={{ fontWeight: 800, color: !isCashInsufficient ? '#4d7c0f' : '#b91c1c' }}>
+                          {!isCashInsufficient ? 'Vueltas a Entregar:' : 'Efectivo Faltante:'}
                         </Typography>
-                        <Typography variant="h6" sx={{ fontWeight: 900, color: changeGiven >= 0 ? '#4d7c0f' : '#b91c1c' }}>
-                          ${changeGiven.toLocaleString()}
+                        <Typography variant="h6" sx={{ fontWeight: 900, color: !isCashInsufficient ? '#4d7c0f' : '#b91c1c' }}>
+                          ${(!isCashInsufficient ? changeGiven : Math.abs(rawCashDiff)).toLocaleString()}
                         </Typography>
                       </Box>
                     </Grid>
@@ -1302,7 +1332,7 @@ export default function BillingModal({ open, onClose, order, table, onPaymentSuc
                 size="large"
                 startIcon={autoPrintOnPay ? <PrintIcon /> : <SuccessIcon />}
                 onClick={handleProcessPayment}
-                disabled={!isCashOpen}
+                disabled={!isCashOpen || isCashInsufficient || isMixedInsufficient}
                 sx={{
                   bgcolor: '#65a30d',
                   color: '#ffffff',
@@ -1317,6 +1347,10 @@ export default function BillingModal({ open, onClose, order, table, onPaymentSuc
               >
                 {!isCashOpen
                   ? '⚠️ Caja Cerrada (Abre turno en Caja antes de cobrar)'
+                  : isCashInsufficient
+                  ? `⚠️ Efectivo insuficiente (faltan $${Math.abs(rawCashDiff).toLocaleString()})`
+                  : isMixedInsufficient
+                  ? `⚠️ Pago mixto incompleto (faltan $${(grandTotal - mixedTotal).toLocaleString()})`
                   : autoPrintOnPay
                   ? `Cobrar $${grandTotal.toLocaleString()} & Imprimir Factura`
                   : `Cobrar $${grandTotal.toLocaleString()} & Generar Factura`}

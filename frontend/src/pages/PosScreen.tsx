@@ -50,7 +50,7 @@ import { useAuthStore } from '../store/authStore';
 import { mockApi } from '../services/mockApi';
 import { Category, Product, OrderItemModifier, ModifierOption, ModifierGroup, Order, Table, Customer, InventoryItem, Recipe } from '../types';
 import { playKitchenBellSound, playBarcodeScanSuccessSound, playBarcodeScanErrorSound } from '../utils/audioAlerts';
-import { isStoreProduct } from '../utils/productUtils';
+import { isStoreProduct, convertRecipeQtyToInventoryUnit } from '../utils/productUtils';
 import { useBarcodeScanner } from '../utils/useBarcodeScanner';
 import BillingModal from '../components/BillingModal';
 
@@ -196,6 +196,33 @@ export default function PosScreen() {
         return;
       }
 
+      // Validar stock real de inventario (receta técnica o insumo directo) antes de agregar
+      const stockInfo = getProductAvailableStock(matchedProduct);
+      const latestStoreForStock = usePosStore.getState();
+      const inCart = latestStoreForStock.items
+        .filter(i => i.productId === matchedProduct.id)
+        .reduce((sum, i) => sum + i.quantity, 0);
+
+      if (!stockInfo.isUntracked && stockInfo.stock <= 0) {
+        playBarcodeScanErrorSound();
+        setBarcodeNotification({
+          open: true,
+          message: `⚠️ "${matchedProduct.name}" sin stock disponible (${stockInfo.limitingName || 'Stock 0'}).`,
+          severity: 'warning'
+        });
+        return;
+      }
+
+      if (!stockInfo.isUntracked && inCart + 1 > stockInfo.stock) {
+        playBarcodeScanErrorSound();
+        setBarcodeNotification({
+          open: true,
+          message: `⚠️ Stock insuficiente de "${matchedProduct.name}" (disponible: ${stockInfo.stock}, en comanda: ${inCart}).`,
+          severity: 'warning'
+        });
+        return;
+      }
+
       // Si tiene modificadores obligatorios, abrimos el modal para configurarlos
       const hasRequiredModifiers = Array.isArray(matchedProduct.modifiers) &&
         matchedProduct.modifiers.some(m => m.isRequired && Array.isArray(m.options) && m.options.length > 0);
@@ -291,7 +318,8 @@ export default function PosScreen() {
       for (const ing of recipe.ingredients) {
         const invItem = inventory.find(i => i.id === ing.inventoryItemId || i.id === `inv-${ing.inventoryItemId}`);
         if (!invItem) continue;
-        const reqQty = Number(ing.quantity) || 0;
+        const rawQty = Number(ing.quantity) || 0;
+        const reqQty = convertRecipeQtyToInventoryUnit(rawQty, ing.unit, invItem.unit);
         if (reqQty > 0) {
           const possible = Math.floor((invItem.currentStock || 0) / reqQty);
           if (possible < minPortions) {
@@ -306,14 +334,13 @@ export default function PosScreen() {
       }
     }
 
-    // Si no tiene receta técnica con ingredientes, buscar insumo directo en inventario
+    // Si no tiene receta técnica con ingredientes, buscar insumo directo en inventario (coincidencia exacta)
     const pNameLower = product.name.toLowerCase().trim();
+    const pSkuLower = (product.sku || '').trim().toLowerCase();
     const directInv = inventory.find(i =>
       i.id === product.id ||
-      (i.code && product.sku && i.code.toLowerCase() === product.sku.toLowerCase()) ||
-      i.name.toLowerCase().trim() === pNameLower ||
-      pNameLower.includes(i.name.toLowerCase().trim()) ||
-      i.name.toLowerCase().trim().includes(pNameLower)
+      (i.code && pSkuLower && i.code.trim().toLowerCase() === pSkuLower) ||
+      i.name.toLowerCase().trim() === pNameLower
     );
 
     if (directInv) {

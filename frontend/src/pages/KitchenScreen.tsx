@@ -117,6 +117,8 @@ export default function KitchenScreen() {
       ]);
 
       // 1. Active table orders (Filtrar únicamente ítems que requieren preparación en cocina)
+      const TWELVE_HOURS_MS = 12 * 60 * 60 * 1000;
+      const nowMs = Date.now();
       const salonKitchenOrders: KitchenDisplayOrder[] = (allOrders || [])
         .filter((o) =>
           ['CREADO', 'CONFIRMADO', 'EN_COCINA', 'EN_PREPARACION', 'LISTO', 'PAGADO'].includes(o.status)
@@ -129,7 +131,16 @@ export default function KitchenScreen() {
             items: kitchenItems,
           };
         })
-        .filter((o) => o.items.length > 0);
+        .filter((o) => {
+          if (o.items.length === 0) return false;
+          // Los pedidos PAGADO solo deben mostrarse en cocina si son recientes (<12h) y tienen ítems aún sin entregar
+          if (o.status === 'PAGADO') {
+            const isRecent = (nowMs - (o.createdAt || 0)) < TWELVE_HOURS_MS;
+            const hasPendingKitchenItems = o.items.some(item => !item.isDelivered);
+            return isRecent && hasPendingKitchenItems;
+          }
+          return true;
+        });
 
       // 2. Active delivery orders
       const activeDeliveries: KitchenDisplayOrder[] = (allDeliveries || [])

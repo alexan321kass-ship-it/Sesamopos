@@ -8,6 +8,7 @@ import {
   calculateShiftDurationHours,
   calculateMinutesBetween,
 } from '../utils/timeUtils';
+import { convertRecipeQtyToInventoryUnit } from '../utils/productUtils';
 
 export const getApiUrl = (): string => {
   const envUrl = import.meta.env.VITE_API_URL;
@@ -509,9 +510,10 @@ export const deductInventoryByRecipeAndExtras = (
         );
         if (invIndex !== -1) {
           const invItem = inventory[invIndex];
-          const deductAmount = parseFloat(((Number(ing.quantity) || 0) * itemQty).toFixed(3));
+          const qtyInInvUnit = convertRecipeQtyToInventoryUnit(Number(ing.quantity) || 0, ing.unit, invItem.unit);
+          const deductAmount = parseFloat((qtyInInvUnit * itemQty).toFixed(4));
           if (deductAmount > 0) {
-            invItem.currentStock = Math.max(0, parseFloat((invItem.currentStock - deductAmount).toFixed(3)));
+            invItem.currentStock = Math.max(0, parseFloat((invItem.currentStock - deductAmount).toFixed(4)));
             deductedCount++;
             baseDeducted = true;
             summary.push(`-${deductAmount} ${invItem.unit || ''} de ${invItem.name} (${itemQty}x ${item.productName})`);
@@ -532,15 +534,13 @@ export const deductInventoryByRecipeAndExtras = (
       });
     }
 
-    // 1.1 Si el producto NO tiene receta con ingredientes, descargar directamente del inventario (ej. Coca-Cola, Cerveza, etc.)
+    // 1.1 Si el producto NO tiene receta con ingredientes, descargar directamente del inventario (coincidencia exacta por ID, SKU o nombre)
     if (!baseDeducted) {
       const pNameLower = (item.productName || '').toLowerCase().trim();
       const directIndex = inventory.findIndex(inv =>
         String(inv.id) === String(item.productId) ||
-        (inv.code && item.sku && inv.code.toLowerCase() === item.sku.toLowerCase()) ||
-        inv.name.toLowerCase().trim() === pNameLower ||
-        pNameLower.includes(inv.name.toLowerCase().trim()) ||
-        inv.name.toLowerCase().trim().includes(pNameLower)
+        (inv.code && item.sku && inv.code.trim().toLowerCase() === String(item.sku).trim().toLowerCase()) ||
+        (pNameLower && inv.name.toLowerCase().trim() === pNameLower)
       );
 
       if (directIndex !== -1) {
@@ -665,7 +665,7 @@ export const checkStockAvailability = (
       for (const ing of recipe.ingredients) {
         const invItem = inventory.find(inv => inv.id === ing.inventoryItemId || inv.id === `inv-${ing.inventoryItemId}`);
         if (!invItem) continue;
-        const requiredPerPortion = Number(ing.quantity) || 0;
+        const requiredPerPortion = convertRecipeQtyToInventoryUnit(Number(ing.quantity) || 0, ing.unit, invItem.unit);
         if (requiredPerPortion > 0) {
           const possible = Math.floor((invItem.currentStock || 0) / requiredPerPortion);
           if (possible < maxPortions) {
@@ -685,13 +685,11 @@ export const checkStockAvailability = (
         });
       }
     } else {
-      // Insumo directo en inventario (Bebidas, empaquetados)
+      // Insumo directo en inventario (coincidencia exacta)
       const pNameLower = productName.toLowerCase().trim();
       const directItem = inventory.find(inv =>
-        inv.id === productId ||
-        inv.name.toLowerCase().trim() === pNameLower ||
-        pNameLower.includes(inv.name.toLowerCase().trim()) ||
-        inv.name.toLowerCase().trim().includes(pNameLower)
+        String(inv.id) === String(productId) ||
+        (pNameLower && inv.name.toLowerCase().trim() === pNameLower)
       );
 
       if (directItem) {
@@ -744,9 +742,10 @@ export const revertInventoryByRecipeAndExtras = (
         );
         if (invIndex !== -1) {
           const invItem = inventory[invIndex];
-          const restoreAmount = parseFloat(((Number(ing.quantity) || 0) * itemQty).toFixed(3));
+          const qtyInInvUnit = convertRecipeQtyToInventoryUnit(Number(ing.quantity) || 0, ing.unit, invItem.unit);
+          const restoreAmount = parseFloat((qtyInInvUnit * itemQty).toFixed(4));
           if (restoreAmount > 0) {
-            invItem.currentStock = parseFloat((invItem.currentStock + restoreAmount).toFixed(3));
+            invItem.currentStock = parseFloat((invItem.currentStock + restoreAmount).toFixed(4));
             revertedCount++;
             baseReverted = true;
             itemsToSync.push({ id: invItem.id, currentStock: invItem.currentStock });
@@ -1509,7 +1508,7 @@ export const mockApi = {
         await fetchWithTimeout(`${getApiUrl()}/orders`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(newOrder)
+          body: JSON.stringify({ ...newOrder, inventoryAlreadyDeducted: true })
         });
       } catch (e) {}
 
@@ -1628,6 +1627,7 @@ export const mockApi = {
         }
       }
 
+      const previousStatus = orders[index].status;
       const updated = { ...orders[index], ...updatedData };
       orders[index] = updated;
       saveStoredOrders(orders);
@@ -1641,7 +1641,7 @@ export const mockApi = {
           } else if (updatedData.status === 'EN_COCINA' || updatedData.status === 'EN_PREPARACION' || updatedData.status === 'CREADO') {
             tables[tIndex].status = 'OCUPADA';
           } else if (updatedData.status === 'PAGADO') {
-            if (orders[index].status === 'ENTREGADO') {
+            if (previousStatus === 'ENTREGADO') {
               tables[tIndex].status = 'DISPONIBLE';
               tables[tIndex].currentOrderId = undefined;
             }
