@@ -72,6 +72,7 @@ import {
 import { mockApi } from '../services/mockApi';
 import { Recipe, RecipeIngredient, Product, InventoryItem } from '../types';
 import { useAuthStore } from '../store/authStore';
+import { isStoreProduct } from '../utils/productUtils';
 
 // Common Culinary Measurement Units
 const CULINARY_UNITS: { value: string; label: string; group: string }[] = [
@@ -226,14 +227,14 @@ export default function RecipesScreen() {
   const [searchParams, setSearchParams] = useSearchParams();
   const configureProductId = searchParams.get('configureProduct');
 
-  // Compute products from catalog that do NOT yet have an associated recipe or whose recipe is PENDIENTE
+  // Compute products from catalog that do NOT yet have an associated recipe or whose recipe is PENDIENTE (excluding Tienda products)
   const pendingProducts = useMemo(() => {
     const configuredProductIds = new Set(
       recipes
         .filter(r => r.ingredients && Array.isArray(r.ingredients) && r.ingredients.length > 0 && (r as any).difficulty !== 'PENDIENTE')
         .map(r => String(r.productId))
     );
-    return products.filter(p => !configuredProductIds.has(String(p.id)));
+    return products.filter(p => !isStoreProduct(p) && !configuredProductIds.has(String(p.id)));
   }, [products, recipes]);
 
   const handleConfigurePendingProduct = useCallback((product: Product) => {

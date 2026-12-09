@@ -612,10 +612,12 @@ export class DatabaseService implements OnModuleInit {
           isActive: item.isActive !== false,
         };
 
+        let matchedCategoryName = '';
         if (item.categoryId) {
           try {
             const cat = await this.prisma.category.findUnique({ where: { id: String(item.categoryId) } });
             if (cat) {
+              matchedCategoryName = cat.name || '';
               cleanProductData.category = { connect: { id: cat.id } };
             }
           } catch (e) {}
@@ -625,29 +627,37 @@ export class DatabaseService implements OnModuleInit {
           data: cleanProductData,
         });
 
-        // Crear automáticamente la receta en estado PENDIENTE en Neon DB
-        try {
-          await this.prisma.recipe.upsert({
-            where: { productId: createdProduct.id },
-            update: {
-              productName: createdProduct.name,
-            },
-            create: {
-              productId: createdProduct.id,
-              productName: createdProduct.name,
-              costTotal: Number(createdProduct.cost) || 0,
-              portionCount: 1,
-              preparationMinutes: 15,
-              difficulty: 'PENDIENTE',
-              station: 'COCINA',
-              steps: [],
-              ingredients: [],
-              wastePercentage: 0,
-              lastUpdated: Date.now()
-            }
-          });
-        } catch (e) {
-          console.warn('Auto pending recipe error:', e);
+        const isStoreItem =
+          item.productType === 'TIENDA' ||
+          /tienda|despensa|minimarket/i.test(matchedCategoryName) ||
+          (Array.isArray(cleanProductData.tags) &&
+            cleanProductData.tags.some((t: any) => typeof t === 'string' && /tienda|despensa|minimarket/i.test(t)));
+
+        // Crear automáticamente la receta en estado PENDIENTE solo para platos de Restaurante (los productos de Tienda no llevan receta)
+        if (!isStoreItem) {
+          try {
+            await this.prisma.recipe.upsert({
+              where: { productId: createdProduct.id },
+              update: {
+                productName: createdProduct.name,
+              },
+              create: {
+                productId: createdProduct.id,
+                productName: createdProduct.name,
+                costTotal: Number(createdProduct.cost) || 0,
+                portionCount: 1,
+                preparationMinutes: 15,
+                difficulty: 'PENDIENTE',
+                station: 'COCINA',
+                steps: [],
+                ingredients: [],
+                wastePercentage: 0,
+                lastUpdated: Date.now()
+              }
+            });
+          } catch (e) {
+            console.warn('Auto pending recipe error:', e);
+          }
         }
 
         return createdProduct as unknown as T;

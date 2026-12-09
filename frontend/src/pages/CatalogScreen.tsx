@@ -34,6 +34,7 @@ import {
   Stack,
   LinearProgress,
   Alert,
+  Snackbar,
   ToggleButton,
   ToggleButtonGroup
 } from '@mui/material';
@@ -120,7 +121,15 @@ export default function CatalogScreen() {
     productType: 'RESTAURANTE' as 'RESTAURANTE' | 'TIENDA',
     calories: '',
     isAvailable: true,
-    modifiers: [] as ModifierGroup[]
+    modifiers: [] as ModifierGroup[],
+    initialStock: 20,
+    minStock: 5,
+  });
+
+  const [catalogToast, setCatalogToast] = useState<{ open: boolean; message: string; severity: 'success' | 'info' | 'warning' | 'error' }>({
+    open: false,
+    message: '',
+    severity: 'success',
   });
 
   // Dialog state para Categoría
@@ -225,6 +234,23 @@ export default function CatalogScreen() {
     }
 
     if (product) {
+      const prodCat = categories.find(c => c.id === product.categoryId);
+      const isStore = isStoreProduct(product, prodCat?.name);
+      let existingStock = 20;
+      let existingMinStock = 5;
+      if (isStore) {
+        try {
+          const invList = await mockApi.inventory.getAll();
+          const matchedInv = (invList || []).find(i =>
+            (i.code && product.sku && i.code.trim().toLowerCase() === product.sku.trim().toLowerCase()) ||
+            i.name.trim().toLowerCase() === product.name.trim().toLowerCase()
+          );
+          if (matchedInv) {
+            existingStock = Number(matchedInv.currentStock) || 0;
+            existingMinStock = Number(matchedInv.minStock) || 5;
+          }
+        } catch (e) {}
+      }
       setEditingProduct(product);
       setProductForm({
         sku: product.sku || '',
@@ -235,26 +261,32 @@ export default function CatalogScreen() {
         cost: product.cost || 0,
         imageUrl: product.imageUrl || '',
         tags: Array.isArray(product.tags) ? [...product.tags] : [],
-        productType: isStoreProduct(product) ? 'TIENDA' : 'RESTAURANTE',
+        productType: isStore ? 'TIENDA' : 'RESTAURANTE',
         calories: product.calories || '',
         isAvailable: product.isAvailable ?? true,
-        modifiers: Array.isArray(product.modifiers) ? JSON.parse(JSON.stringify(product.modifiers)) : []
+        modifiers: Array.isArray(product.modifiers) ? JSON.parse(JSON.stringify(product.modifiers)) : [],
+        initialStock: existingStock,
+        minStock: existingMinStock,
       });
     } else {
+      const selectedCatObj = categories.find(c => c.id === (selectedCategoryId !== 'ALL' ? selectedCategoryId : currentCatId));
+      const defaultIsStore = Boolean(selectedCatObj && /tienda|despensa|minimarket/i.test(selectedCatObj.name));
       setEditingProduct(null);
       setProductForm({
         sku: `SES-${Math.floor(100 + Math.random() * 900)}`,
         name: '',
         description: '',
-        categoryId: currentCatId,
-        price: 25000,
-        cost: 8500,
+        categoryId: selectedCategoryId !== 'ALL' ? selectedCategoryId : currentCatId,
+        price: defaultIsStore ? 5000 : 25000,
+        cost: defaultIsStore ? 2500 : 8500,
         imageUrl: '',
-        tags: ['⭐ Especial'],
-        productType: 'RESTAURANTE',
-        calories: '550 kcal',
+        tags: defaultIsStore ? ['🛒 Tienda'] : ['⭐ Especial'],
+        productType: defaultIsStore ? 'TIENDA' : 'RESTAURANTE',
+        calories: defaultIsStore ? '' : '550 kcal',
         isAvailable: true,
-        modifiers: []
+        modifiers: [],
+        initialStock: 20,
+        minStock: 5,
       });
     }
     setIsProductDialogOpen(true);
@@ -287,7 +319,14 @@ export default function CatalogScreen() {
       }
     }
 
-    const finalTags = productForm.productType === 'TIENDA'
+    const selectedCat = categories.find(c => c.id === finalCategoryId);
+    const isStore =
+      productForm.productType === 'TIENDA' ||
+      Boolean(selectedCat && /tienda|despensa|minimarket/i.test(selectedCat.name));
+
+    const finalProductType: 'RESTAURANTE' | 'TIENDA' = isStore ? 'TIENDA' : 'RESTAURANTE';
+
+    const finalTags = isStore
       ? Array.from(new Set([...productForm.tags.filter(t => t !== '🍽️ Restaurante'), '🛒 Tienda']))
       : productForm.tags.filter(t => t !== '🛒 Tienda' && t !== 'Tienda');
 
@@ -300,7 +339,7 @@ export default function CatalogScreen() {
       cost: Math.max(0, Number(productForm.cost) || 0),
       imageUrl: productForm.imageUrl.trim(),
       tags: finalTags,
-      productType: productForm.productType,
+      productType: finalProductType,
       calories: productForm.calories.trim(),
       isAvailable: productForm.isAvailable,
       isActive: true,
@@ -315,30 +354,83 @@ export default function CatalogScreen() {
         const created = await mockApi.products.create(payload);
         if (created && created.id) {
           createdId = String(created.id);
-          // Registrar la receta en estado PENDIENTE en el Gestor de Recetas y Neon
-          try {
-            await mockApi.recipes.save({
-              productId: createdId,
-              productName: payload.name,
-              category: 'Platos Fuertes',
-              recipeType: 'PLATO_MENU',
-              ingredients: [],
-              portions: 1,
-              difficulty: 'PENDIENTE' as any,
-              salePriceManual: payload.price,
-              wasteMarginPercentage: 0,
-              packagingCost: 0,
-              preparationTimeMinutes: 15,
-              updatedAt: Date.now()
-            });
-          } catch (rErr) {
-            console.warn('Receta pendiente registrada por backend:', rErr);
+          // Solo los platos de Restaurante requieren receta pendiente; los productos de Tienda van directo al Inventario
+          if (!isStore) {
+            try {
+              await mockApi.recipes.save({
+                productId: createdId,
+                productName: payload.name,
+                category: 'Platos Fuertes',
+                recipeType: 'PLATO_MENU',
+                ingredients: [],
+                portions: 1,
+                difficulty: 'PENDIENTE' as any,
+                salePriceManual: payload.price,
+                wasteMarginPercentage: 0,
+                packagingCost: 0,
+                preparationTimeMinutes: 15,
+                updatedAt: Date.now()
+              });
+            } catch (rErr) {
+              console.warn('Receta pendiente registrada por backend:', rErr);
+            }
           }
         }
       }
+
+      // Si es producto de Tienda, guardarlo / sincronizarlo automáticamente en el Inventario sin pedir receta
+      if (isStore) {
+        const stockQty = Math.max(0, Number(productForm.initialStock) || 0);
+        const minQty = Math.max(0, Number(productForm.minStock) || 5);
+        try {
+          const currentInv = await mockApi.inventory.getAll();
+          const matchedInv = (currentInv || []).find(i =>
+            (i.code && payload.sku && i.code.trim().toLowerCase() === payload.sku.trim().toLowerCase()) ||
+            (editingProduct?.sku && i.code && i.code.trim().toLowerCase() === editingProduct.sku.trim().toLowerCase()) ||
+            i.name.trim().toLowerCase() === payload.name.trim().toLowerCase() ||
+            (editingProduct?.name && i.name.trim().toLowerCase() === editingProduct.name.trim().toLowerCase())
+          );
+
+          if (matchedInv) {
+            await mockApi.inventory.update(matchedInv.id, {
+              code: payload.sku,
+              name: payload.name,
+              category: selectedCat?.name || 'Tienda',
+              unit: matchedInv.unit || 'Unidad',
+              currentStock: stockQty,
+              minStock: minQty,
+              maxStock: Math.max(matchedInv.maxStock || 50, stockQty * 2),
+              unitCost: payload.cost,
+            });
+          } else {
+            await mockApi.inventory.create({
+              code: payload.sku,
+              name: payload.name,
+              category: selectedCat?.name || 'Tienda',
+              unit: 'Unidad',
+              currentStock: stockQty,
+              minStock: minQty,
+              maxStock: Math.max(50, stockQty * 2),
+              unitCost: payload.cost,
+              isActive: true,
+            });
+          }
+        } catch (invErr) {
+          console.warn('No se pudo sincronizar el producto de tienda con inventario:', invErr);
+        }
+      }
+
       setIsProductDialogOpen(false);
       await loadData();
-      if (createdId) {
+
+      if (isStore) {
+        const stockQty = Math.max(0, Number(productForm.initialStock) || 0);
+        setCatalogToast({
+          open: true,
+          message: `✓ "${payload.name}" guardado en el Catálogo y registrado en el Inventario (${stockQty} uds).`,
+          severity: 'success',
+        });
+      } else if (createdId) {
         setPendingConfigProduct({ id: createdId, name: payload.name });
       }
     } catch (e: any) {
@@ -1324,8 +1416,22 @@ export default function CatalogScreen() {
 
                         {/* Tags & Extras */}
                         <Box sx={{ display: 'flex', gap: 0.6, flexWrap: 'wrap', mb: 1.5 }}>
-                          {/* Recipe Status Chip */}
+                          {/* Recipe / Inventory Status Chip */}
                           {(() => {
+                            const catName = categories.find(c => c.id === product.categoryId)?.name || '';
+                            if (isStoreProduct(product, catName)) {
+                              return (
+                                <Tooltip title="Producto de Tienda controlado directamente en Inventario (no requiere receta)">
+                                  <Chip
+                                    size="small"
+                                    label="📦 En Inventario"
+                                    onClick={() => navigate('/inventory')}
+                                    clickable
+                                    sx={{ fontSize: '0.65rem', height: 22, fontWeight: 800, bgcolor: '#e0f2fe', color: '#0369a1', border: '1px solid #bae6fd' }}
+                                  />
+                                </Tooltip>
+                              );
+                            }
                             const hasRecipe = recipes.some(r => String(r.productId) === String(product.id) && Array.isArray(r.ingredients) && r.ingredients.length > 0 && (r as any).difficulty !== 'PENDIENTE');
                             return hasRecipe ? (
                               <Tooltip title="Ficha técnica de receta configurada. Clic para ver en Recetas">
@@ -1513,6 +1619,20 @@ export default function CatalogScreen() {
                         </TableCell>
                         <TableCell align="center">
                           {(() => {
+                            const catName = categories.find(c => c.id === product.categoryId)?.name || '';
+                            if (isStoreProduct(product, catName)) {
+                              return (
+                                <Tooltip title="Producto de Tienda controlado en Inventario (no requiere receta)">
+                                  <Chip
+                                    size="small"
+                                    label="📦 En Inventario"
+                                    onClick={() => navigate('/inventory')}
+                                    clickable
+                                    sx={{ height: 22, fontSize: '0.68rem', fontWeight: 800, bgcolor: '#e0f2fe', color: '#0369a1', border: '1px solid #bae6fd' }}
+                                  />
+                                </Tooltip>
+                              );
+                            }
                             const hasRecipe = recipes.some(r => String(r.productId) === String(product.id) && Array.isArray(r.ingredients) && r.ingredients.length > 0 && (r as any).difficulty !== 'PENDIENTE');
                             return hasRecipe ? (
                               <Tooltip title="Ficha técnica de receta configurada. Clic para ver en Recetas">
@@ -1901,7 +2021,16 @@ export default function CatalogScreen() {
                     size="small"
                     label="Categoría / Sección del Menú"
                     value={productForm.categoryId || (categories[0]?.id || '')}
-                    onChange={e => setProductForm({ ...productForm, categoryId: e.target.value })}
+                    onChange={e => {
+                      const nextCatId = e.target.value;
+                      const catObj = categories.find(c => c.id === nextCatId);
+                      const catIsStore = Boolean(catObj && /tienda|despensa|minimarket/i.test(catObj.name));
+                      setProductForm({
+                        ...productForm,
+                        categoryId: nextCatId,
+                        productType: catIsStore ? 'TIENDA' : productForm.productType,
+                      });
+                    }}
                     helperText={categories.length === 0 ? 'Se asignará a "Platos Principales" automáticamente' : ''}
                   >
                     {categories.map(cat => (
@@ -1965,9 +2094,41 @@ export default function CatalogScreen() {
                   </ToggleButtonGroup>
                   <Typography variant="caption" sx={{ display: 'block', mt: 1, color: '#64748b' }}>
                     {productForm.productType === 'TIENDA'
-                      ? '✓ Los pedidos de este producto no timbrarán en la cocina ni generarán comanda de preparación.'
-                      : '✓ Este platillo aparecerá en la pantalla de cocina para su preparación y entrega.'}
+                      ? '✓ Producto de tienda: no timbra en cocina, no requiere receta y se guarda automáticamente en el Inventario.'
+                      : '✓ Este plato aparecerá en la pantalla de cocina para su preparación y entrega.'}
                   </Typography>
+
+                  {productForm.productType === 'TIENDA' && (
+                    <Box sx={{ mt: 2, p: 1.8, borderRadius: '12px', bgcolor: '#fffbeb', border: '1.5px solid #fde68a' }}>
+                      <Typography variant="caption" sx={{ fontWeight: 900, color: '#92400e', display: 'block', mb: 1.2, textTransform: 'uppercase', letterSpacing: 0.4 }}>
+                        📦 Control de Inventario Directo (Sin Receta)
+                      </Typography>
+                      <Grid container spacing={1.5}>
+                        <Grid size={{ xs: 12, sm: 6 }}>
+                          <TextField
+                            fullWidth
+                            size="small"
+                            type="number"
+                            label="Stock Disponible (Unidades)"
+                            value={productForm.initialStock}
+                            onChange={e => setProductForm({ ...productForm, initialStock: Math.max(0, Number(e.target.value) || 0) })}
+                            sx={{ bgcolor: '#ffffff', borderRadius: '8px' }}
+                          />
+                        </Grid>
+                        <Grid size={{ xs: 12, sm: 6 }}>
+                          <TextField
+                            fullWidth
+                            size="small"
+                            type="number"
+                            label="Stock Mínimo (Alerta)"
+                            value={productForm.minStock}
+                            onChange={e => setProductForm({ ...productForm, minStock: Math.max(0, Number(e.target.value) || 0) })}
+                            sx={{ bgcolor: '#ffffff', borderRadius: '8px' }}
+                          />
+                        </Grid>
+                      </Grid>
+                    </Box>
+                  )}
                 </Paper>
               </Grid>
 
@@ -2547,6 +2708,22 @@ export default function CatalogScreen() {
           </Button>
         </DialogActions>
       </Dialog>
+
+      <Snackbar
+        open={catalogToast.open}
+        autoHideDuration={4000}
+        onClose={() => setCatalogToast(prev => ({ ...prev, open: false }))}
+        anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
+      >
+        <Alert
+          onClose={() => setCatalogToast(prev => ({ ...prev, open: false }))}
+          severity={catalogToast.severity}
+          variant="filled"
+          sx={{ borderRadius: '12px', fontWeight: 800, boxShadow: '0 8px 24px rgba(0,0,0,0.2)' }}
+        >
+          {catalogToast.message}
+        </Alert>
+      </Snackbar>
     </Box>
   );
 }
