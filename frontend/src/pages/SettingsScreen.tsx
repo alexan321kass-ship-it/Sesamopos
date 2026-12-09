@@ -129,7 +129,7 @@ export default function SettingsScreen() {
     const { name, value } = e.target;
     setFormData(prev => {
       let parsedValue: any = value;
-      if (name === 'defaultTipPercentage') {
+      if (name === 'defaultTipPercentage' || name === 'taxRate') {
         parsedValue = value === '' ? 0 : Number(value);
       }
       const updated = { ...prev, [name]: parsedValue };

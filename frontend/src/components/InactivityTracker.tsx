@@ -220,6 +220,7 @@ export default function InactivityTracker() {
       clearInterval(interval);
       if (throttleTimeoutRef.current) {
         clearTimeout(throttleTimeoutRef.current);
+        throttleTimeoutRef.current = null;
       }
     };
   }, [isAuthenticated, user?.role, recordActivity, handleTimeoutLogout, logout]);

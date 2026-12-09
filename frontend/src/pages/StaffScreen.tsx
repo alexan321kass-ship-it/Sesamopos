@@ -375,11 +375,11 @@ export default function StaffScreen() {
         map[riderId].settledOrdersCount++;
       } else {
         map[riderId].pendingOrdersCount++;
-        if (d.paymentMethod === 'EFECTIVO' && (d.deliveryStatus === 'EN_CAMINO' || d.deliveryStatus === 'ENTREGADO')) {
+        if (d.paymentMethod === 'EFECTIVO' && d.deliveryStatus === 'ENTREGADO') {
           map[riderId].cashTotal += d.total || 0;
         }
         if (d.deliveryStatus === 'ENTREGADO') {
-          map[riderId].deliveryFeeTotal += d.deliveryFee || 5000;
+          map[riderId].deliveryFeeTotal += Number.isFinite(Number(d.deliveryFee)) ? Number(d.deliveryFee) : 0;
         }
       }
     });
@@ -667,11 +667,21 @@ export default function StaffScreen() {
     if (!rider) return;
 
     try {
+      const settleableOrders = rider.orders.filter((ord) => !ord.isSettled && ord.deliveryStatus === 'ENTREGADO');
+      if (settleableOrders.length === 0) {
+        setNotification({
+          open: true,
+          message: `${rider.name} no tiene domicilios entregados pendientes por liquidar.`,
+          severity: 'warning',
+        });
+        return;
+      }
+
       if (rider.cashTotal > 0) {
         await mockApi.cash.addMovement(
           'INGRESO',
           rider.cashTotal,
-          `Liquidación Efectivo Domicilios: ${rider.name} (${rider.orders.length} pedidos)`
+          `Liquidación Efectivo Domicilios: ${rider.name} (${settleableOrders.length} entregados)`
         );
       }
 
@@ -679,22 +689,22 @@ export default function StaffScreen() {
         await mockApi.cash.addMovement(
           'GASTO',
           rider.deliveryFeeTotal,
-          `Pago de Fletes/Carreras: ${rider.name} (${rider.orders.length} entregas)`
+          `Pago de Fletes/Carreras: ${rider.name} (${settleableOrders.length} entregas)`
         );
       }
 
-      for (const ord of rider.orders) {
+      for (const ord of settleableOrders) {
         await mockApi.deliveries.update(ord.id, { isSettled: true, settledAt: Date.now() });
       }
 
       setSettlementReceipt({
         riderName: rider.name,
         date: Date.now(),
-        ordersCount: rider.orders.length,
+        ordersCount: settleableOrders.length,
         cashCollected: rider.cashTotal,
         feesPaid: payFees ? rider.deliveryFeeTotal : 0,
         netCashToRegister: rider.cashTotal - (payFees ? rider.deliveryFeeTotal : 0),
-        orders: rider.orders,
+        orders: settleableOrders,
       });
 
       setNotification({

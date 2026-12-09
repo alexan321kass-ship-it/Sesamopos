@@ -719,12 +719,11 @@ export const revertInventoryByRecipeAndExtras = (
 
     if (!baseReverted) {
       const pNameLower = (item.productName || '').toLowerCase().trim();
+      const itemSkuLower = (item.sku || '').trim().toLowerCase();
       const directIndex = inventory.findIndex(inv =>
         String(inv.id) === String(item.productId) ||
-        (inv.code && item.sku && inv.code.toLowerCase() === item.sku.toLowerCase()) ||
-        inv.name.toLowerCase().trim() === pNameLower ||
-        pNameLower.includes(inv.name.toLowerCase().trim()) ||
-        inv.name.toLowerCase().trim().includes(pNameLower)
+        (inv.code && itemSkuLower && inv.code.trim().toLowerCase() === itemSkuLower) ||
+        inv.name.toLowerCase().trim() === pNameLower
       );
 
       if (directIndex !== -1) {
@@ -1493,6 +1492,7 @@ export const mockApi = {
     updateStatus: async (id: string, status: Order['status']): Promise<Order> => {
       const orders = getStoredOrders();
       const index = orders.findIndex(o => o.id === id);
+      const wasAlreadyCanceled = index !== -1 && orders[index].status === 'CANCELADO';
       let updatedOrder: Order | null = index !== -1 ? orders[index] : null;
 
       try {
@@ -1538,8 +1538,8 @@ export const mockApi = {
           }
         }
 
-        // Reversión de insumos en caso de cancelación de pedido
-        if (status === 'CANCELADO' && updatedOrder.items) {
+        // Reversión de insumos en caso de cancelación de pedido (idempotente: solo una vez)
+        if (status === 'CANCELADO' && !wasAlreadyCanceled && updatedOrder.items) {
           try {
             revertInventoryByRecipeAndExtras(updatedOrder.items, updatedOrder.orderNumber);
           } catch (e) {}
@@ -1555,22 +1555,36 @@ export const mockApi = {
       const index = orders.findIndex(o => o.id === id || o.orderNumber === id);
       if (index === -1) throw new Error('Pedido no encontrado');
 
-      // Descontar inventario para adiciones nuevas o incrementos de cantidad (validando stock disponible)
+      // Sincronizar inventario al editar ítems: descontar adiciones y revertir reducciones/eliminaciones
       if (updatedData.items && Array.isArray(updatedData.items)) {
         const oldItems = orders[index].items || [];
         const newlyDeductedItems: any[] = [];
+        const revertedItems: any[] = [];
+        const matchedOldIndices = new Set<number>();
 
         for (const newItem of updatedData.items) {
-          const oldItem = oldItems.find((o: any) => o.id === newItem.id || (o.productId && o.productId === newItem.productId));
+          let oldIdx = oldItems.findIndex((o: any, i: number) => !matchedOldIndices.has(i) && o.id && newItem.id && o.id === newItem.id);
+          if (oldIdx === -1) {
+            oldIdx = oldItems.findIndex((o: any, i: number) => !matchedOldIndices.has(i) && o.productId && o.productId === newItem.productId);
+          }
+          const oldItem = oldIdx !== -1 ? oldItems[oldIdx] : undefined;
+          if (oldIdx !== -1) matchedOldIndices.add(oldIdx);
+
           const oldQty = oldItem ? (Number(oldItem.quantity) || 0) : 0;
           const newQty = Number(newItem.quantity) || 0;
           if (newQty > oldQty) {
-            newlyDeductedItems.push({
-              ...newItem,
-              quantity: newQty - oldQty
-            });
+            newlyDeductedItems.push({ ...newItem, quantity: newQty - oldQty });
+          } else if (newQty < oldQty && oldItem) {
+            revertedItems.push({ ...oldItem, quantity: oldQty - newQty });
           }
         }
+
+        // Ítems que existían antes y fueron eliminados completamente
+        oldItems.forEach((oldItem: any, i: number) => {
+          if (!matchedOldIndices.has(i) && (Number(oldItem.quantity) || 0) > 0) {
+            revertedItems.push(oldItem);
+          }
+        });
 
         if (newlyDeductedItems.length > 0) {
           const stockCheck = checkStockAvailability(newlyDeductedItems);
@@ -1582,6 +1596,12 @@ export const mockApi = {
           }
           try {
             deductInventoryByRecipeAndExtras(newlyDeductedItems, orders[index].orderNumber || id);
+          } catch (e) {}
+        }
+
+        if (revertedItems.length > 0) {
+          try {
+            revertInventoryByRecipeAndExtras(revertedItems, orders[index].orderNumber || id);
           } catch (e) {}
         }
       }
@@ -1935,6 +1955,12 @@ export const mockApi = {
       const idx = list.findIndex(p => p.id === id);
       if (idx === -1) throw new Error('Orden no encontrada');
       const po = list[idx];
+      if (po.status === 'RECIBIDA') {
+        return po; // Idempotente: evitar duplicar stock en doble clic
+      }
+      if (po.status === 'CANCELADA') {
+        throw new Error('No se puede recibir una orden de compra cancelada.');
+      }
       po.status = 'RECIBIDA';
       po.receivedAt = Date.now();
       try {
@@ -1951,7 +1977,7 @@ export const mockApi = {
       const now = Date.now();
 
       po.items.forEach(poItem => {
-        const target = invItems.find(i => i.id === poItem.itemId);
+        const target = invItems.find(i => String(i.id) === String(poItem.itemId));
         if (target) {
           target.currentStock += poItem.quantity;
           target.unitCost = poItem.unitCost || target.unitCost;
@@ -2268,6 +2294,7 @@ export const mockApi = {
       const list = getStoredDeliveries();
       const idx = list.findIndex(d => d.id === id);
       if (idx === -1) throw new Error('Domicilio no encontrado');
+      const wasAlreadyCanceled = list[idx].deliveryStatus === 'CANCELADO' || list[idx].status === 'CANCELADO';
       list[idx] = {
         ...list[idx],
         deliveryStatus: 'CANCELADO',
@@ -2276,10 +2303,12 @@ export const mockApi = {
       };
       saveStoredDeliveries(list);
 
-      // Reversión de insumos en inventario por anulación de domicilio
-      try {
-        revertInventoryByRecipeAndExtras(list[idx].items || [], list[idx].orderNumber);
-      } catch (e) {}
+      // Reversión de insumos en inventario por anulación de domicilio (idempotente)
+      if (!wasAlreadyCanceled) {
+        try {
+          revertInventoryByRecipeAndExtras(list[idx].items || [], list[idx].orderNumber);
+        } catch (e) {}
+      }
 
       return list[idx];
     },
@@ -2514,16 +2543,25 @@ export const mockApi = {
       }
       saveStoredReservations(list);
 
-      // 2. Sincronizar mesa en Salón si fue asignada
-      if (newReservation.tableId && newReservation.status === 'CONFIRMADA') {
-        try {
-          await mockApi.tables.updateStatus(newReservation.tableId, 'RESERVADA');
-        } catch (e) {
-          const tables = getStoredTables();
-          const tIdx = tables.findIndex(t => t.id === newReservation.tableId);
-          if (tIdx >= 0) {
-            tables[tIdx].status = 'RESERVADA';
-            saveStoredTables(tables);
+      // 2. Sincronizar mesa en Salón SOLO si la reserva es para HOY y la mesa está DISPONIBLE
+      const isResToday = (() => {
+        const d: any = newReservation.date;
+        if (!d) return false;
+        const todayStr = getColombiaDateStr();
+        if (typeof d === 'string' && /^\d{4}-\d{2}-\d{2}/.test(d)) return d.slice(0, 10) === todayStr;
+        return getColombiaDateStr(new Date(Number(d) || d)) === todayStr;
+      })();
+      if (newReservation.tableId && newReservation.status === 'CONFIRMADA' && isResToday) {
+        const tables = getStoredTables();
+        const tIdx = tables.findIndex(t => t.id === newReservation.tableId);
+        if (tIdx === -1 || tables[tIdx].status === 'DISPONIBLE') {
+          try {
+            await mockApi.tables.updateStatus(newReservation.tableId, 'RESERVADA');
+          } catch (e) {
+            if (tIdx >= 0) {
+              tables[tIdx].status = 'RESERVADA';
+              saveStoredTables(tables);
+            }
           }
         }
       }
@@ -2568,24 +2606,36 @@ export const mockApi = {
       list[idx] = updatedRes;
       saveStoredReservations(list);
 
-      // Sincronizar estado de mesa en Salón
+      // Sincronizar estado de mesa en Salón sin afectar mesas ocupadas ni reservas de otros días
       if (updatedRes.tableId) {
-        try {
-          if (updatedRes.status === 'SENTADA') {
-            await mockApi.tables.updateStatus(updatedRes.tableId, 'OCUPADA');
-          } else if (updatedRes.status === 'CONFIRMADA') {
-            await mockApi.tables.updateStatus(updatedRes.tableId, 'RESERVADA');
-          } else if (['COMPLETADA', 'CANCELADA', 'NO_SHOW'].includes(updatedRes.status)) {
-            await mockApi.tables.updateStatus(updatedRes.tableId, 'DISPONIBLE');
-          }
-        } catch (e) {
-          const tables = getStoredTables();
-          const tIdx = tables.findIndex(t => t.id === updatedRes.tableId);
-          if (tIdx >= 0) {
-            if (updatedRes.status === 'SENTADA') tables[tIdx].status = 'OCUPADA';
-            else if (updatedRes.status === 'CONFIRMADA') tables[tIdx].status = 'RESERVADA';
-            else if (['COMPLETADA', 'CANCELADA', 'NO_SHOW'].includes(updatedRes.status)) tables[tIdx].status = 'DISPONIBLE';
-            saveStoredTables(tables);
+        const tables = getStoredTables();
+        const tIdx = tables.findIndex(t => t.id === updatedRes.tableId);
+        const currentTableStatus = tIdx >= 0 ? tables[tIdx].status : undefined;
+        const isResToday = (() => {
+          const d: any = updatedRes.date;
+          if (!d) return false;
+          const todayStr = getColombiaDateStr();
+          if (typeof d === 'string' && /^\d{4}-\d{2}-\d{2}/.test(d)) return d.slice(0, 10) === todayStr;
+          return getColombiaDateStr(new Date(Number(d) || d)) === todayStr;
+        })();
+
+        let targetStatus: Table['status'] | null = null;
+        if (updatedRes.status === 'SENTADA') {
+          targetStatus = 'OCUPADA';
+        } else if (updatedRes.status === 'CONFIRMADA' && isResToday && (!currentTableStatus || currentTableStatus === 'DISPONIBLE')) {
+          targetStatus = 'RESERVADA';
+        } else if (['COMPLETADA', 'CANCELADA', 'NO_SHOW'].includes(updatedRes.status) && currentTableStatus === 'RESERVADA') {
+          targetStatus = 'DISPONIBLE';
+        }
+
+        if (targetStatus) {
+          try {
+            await mockApi.tables.updateStatus(updatedRes.tableId, targetStatus);
+          } catch (e) {
+            if (tIdx >= 0) {
+              tables[tIdx].status = targetStatus;
+              saveStoredTables(tables);
+            }
           }
         }
       }
@@ -2604,12 +2654,13 @@ export const mockApi = {
       const list = getStoredReservations();
       const res = list.find(r => r.id === id);
       if (res && res.tableId) {
-        try {
-          await mockApi.tables.updateStatus(res.tableId, 'DISPONIBLE');
-        } catch (e) {
-          const tables = getStoredTables();
-          const tIdx = tables.findIndex(t => t.id === res.tableId);
-          if (tIdx >= 0 && tables[tIdx].status === 'RESERVADA') {
+        const tables = getStoredTables();
+        const tIdx = tables.findIndex(t => t.id === res.tableId);
+        // Solo liberar a DISPONIBLE si la mesa realmente estaba en estado RESERVADA (nunca liberar una mesa OCUPADA)
+        if (tIdx >= 0 && tables[tIdx].status === 'RESERVADA') {
+          try {
+            await mockApi.tables.updateStatus(res.tableId, 'DISPONIBLE');
+          } catch (e) {
             tables[tIdx].status = 'DISPONIBLE';
             saveStoredTables(tables);
           }

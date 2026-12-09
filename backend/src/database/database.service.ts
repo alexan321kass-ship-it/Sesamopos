@@ -1640,20 +1640,23 @@ export class DatabaseService implements OnModuleInit {
   }
 
   async updateSettings(updates: any) {
+    const current = await this.getSettings();
     const payload = {
-      storeName: updates.storeName ?? 'Sésamo',
-      nit: updates.nit ?? '',
-      currency: updates.currency ?? 'COP',
-      taxType: updates.taxType ?? 'EXENTO',
-      taxRate: typeof updates.taxRate === 'number' ? updates.taxRate : 0,
-      defaultTipPercentage: typeof updates.defaultTipPercentage === 'number' ? updates.defaultTipPercentage : 10,
-      address: updates.address !== undefined ? String(updates.address) : '',
-      phone: updates.phone !== undefined ? String(updates.phone) : '',
-      ticketFooter: updates.ticketFooter !== undefined ? String(updates.ticketFooter) : '',
-      autoPrintReceipt: Boolean(updates.autoPrintReceipt),
-      ticketPaperWidth: updates.ticketPaperWidth === '80mm' ? '80mm' : '58mm',
-      ticketShowLogo: updates.ticketShowLogo !== undefined ? Boolean(updates.ticketShowLogo) : true,
-      logoUrl: updates.logoUrl || '',
+      storeName: updates.storeName !== undefined ? String(updates.storeName) : (current.storeName ?? 'Sésamo'),
+      nit: updates.nit !== undefined ? String(updates.nit) : (current.nit ?? ''),
+      currency: updates.currency !== undefined ? String(updates.currency) : (current.currency ?? 'COP'),
+      taxType: updates.taxType !== undefined ? String(updates.taxType) : (current.taxType ?? 'EXENTO'),
+      taxRate: updates.taxRate !== undefined ? Number(updates.taxRate) || 0 : (Number(current.taxRate) || 0),
+      defaultTipPercentage: updates.defaultTipPercentage !== undefined ? Number(updates.defaultTipPercentage) || 0 : (Number(current.defaultTipPercentage) ?? 10),
+      address: updates.address !== undefined ? String(updates.address) : (current.address ?? ''),
+      phone: updates.phone !== undefined ? String(updates.phone) : (current.phone ?? ''),
+      ticketFooter: updates.ticketFooter !== undefined ? String(updates.ticketFooter) : (current.ticketFooter ?? ''),
+      autoPrintReceipt: updates.autoPrintReceipt !== undefined ? Boolean(updates.autoPrintReceipt) : Boolean(current.autoPrintReceipt),
+      ticketPaperWidth: updates.ticketPaperWidth !== undefined
+        ? (updates.ticketPaperWidth === '80mm' ? '80mm' : '58mm')
+        : ((current as any).ticketPaperWidth === '80mm' ? '80mm' : '58mm'),
+      ticketShowLogo: updates.ticketShowLogo !== undefined ? Boolean(updates.ticketShowLogo) : ((current as any).ticketShowLogo !== undefined ? Boolean((current as any).ticketShowLogo) : true),
+      logoUrl: updates.logoUrl !== undefined ? String(updates.logoUrl || '') : (current.logoUrl || ''),
       updatedAt: Date.now(),
     };
 

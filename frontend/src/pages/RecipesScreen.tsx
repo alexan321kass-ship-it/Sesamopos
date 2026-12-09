@@ -72,7 +72,7 @@ import {
 import { mockApi } from '../services/mockApi';
 import { Recipe, RecipeIngredient, Product, InventoryItem, Category } from '../types';
 import { useAuthStore } from '../store/authStore';
-import { isStoreProduct, getDismissedRecipeProductIds, dismissRecipeForProduct, restoreRecipeForProduct } from '../utils/productUtils';
+import { isStoreProduct, getDismissedRecipeProductIds, dismissRecipeForProduct, restoreRecipeForProduct, convertRecipeQtyToInventoryUnit } from '../utils/productUtils';
 
 // Common Culinary Measurement Units
 const CULINARY_UNITS: { value: string; label: string; group: string }[] = [
@@ -142,7 +142,7 @@ function calculatePortionAnalysis(recipe: Recipe, inventoryList: InventoryItem[]
   let bottleneck: { name: string; stock: number; unit: string } | undefined;
 
   for (const ing of recipe.ingredients) {
-    const item = inventoryList.find(i => i.id === ing.inventoryItemId);
+    const item = inventoryList.find(i => String(i.id) === String(ing.inventoryItemId));
     const itemName = item?.name || ing.customIngredientName || ing.name || 'Insumo no registrado';
     const itemUnit = item?.unit || ing.unit || 'und';
 
@@ -152,15 +152,7 @@ function calculatePortionAnalysis(recipe: Recipe, inventoryList: InventoryItem[]
       break;
     }
 
-    const invUnit = (item.unit || '').toLowerCase();
-    const reqUnit = (ing.unit || item.unit || '').toLowerCase();
-    let usageInInvUnits = ing.quantity;
-
-    if ((invUnit.includes('kg') || invUnit.includes('kilo')) && (reqUnit === 'g' || reqUnit.includes('gram'))) {
-      usageInInvUnits = ing.quantity / 1000;
-    } else if ((invUnit.includes('litro') || invUnit.includes('lt')) && (reqUnit === 'ml' || reqUnit.includes('mili'))) {
-      usageInInvUnits = ing.quantity / 1000;
-    }
+    const usageInInvUnits = convertRecipeQtyToInventoryUnit(Number(ing.quantity) || 0, ing.unit, item.unit);
 
     if (usageInInvUnits > 0) {
       const possible = Math.floor((item.currentStock || 0) / usageInInvUnits);

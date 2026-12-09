@@ -34,9 +34,9 @@ export class DashboardService {
     // 3. Operational Counts
     const criticalStockItems = inventory.filter(i => Number(i.currentStock) <= Number(i.minStock));
     const pendingReservations = reservations.filter(r => r.status === 'PENDIENTE');
-    const activeKitchenOrders = orders.filter(o => ['CREADO', 'CONFIRMADO', 'EN_COCINA', 'EN_PREPARACION', 'LISTO', 'PAGADO'].includes(o.status));
+    const activeKitchenOrders = orders.filter(o => ['CREADO', 'CONFIRMADO', 'EN_COCINA', 'EN_PREPARACION', 'LISTO'].includes(o.status));
     const activeDeliveries = deliveries.filter(d => ['EN_PREPARACION', 'EN_CAMINO'].includes(d.deliveryStatus));
-    const staffOnDuty = users.filter(u => u.isActive);
+    const staffOnDuty = users.filter(u => u.isActive && u.shiftStatus === 'EN_TURNO');
 
     // 4. Hourly Sales Distribution (Colombia Timezone, 08:00 - 23:00)
     const standardHours = [
@@ -49,7 +49,7 @@ export class DashboardService {
       hourlyMap[h] = { ventas: 0, pedidos: 0 };
     });
 
-    orders.forEach(o => {
+    validOrders.forEach(o => {
       const ts = o.paidAt || o.createdAt;
       if (ts) {
         const h = getColombiaHour(ts);
@@ -62,7 +62,7 @@ export class DashboardService {
       }
     });
 
-    deliveries.forEach(d => {
+    validDeliveries.forEach(d => {
       const ts = d.deliveredAt || d.dispatchedAt || d.createdAt;
       if (ts) {
         const h = getColombiaHour(ts);
@@ -84,7 +84,7 @@ export class DashboardService {
     // 5. Top Dishes Ranking
     const dishSalesMap: { [name: string]: { cantidad: number; total: number } } = {};
 
-    orders.forEach(o => {
+    validOrders.forEach(o => {
       (o.items || []).forEach((it: any) => {
         const name = it.productName || 'Plato';
         if (!dishSalesMap[name]) {
@@ -95,7 +95,7 @@ export class DashboardService {
       });
     });
 
-    deliveries.forEach(d => {
+    validDeliveries.forEach(d => {
       (d.items || []).forEach((it: any) => {
         const name = it.productName || 'Plato';
         if (!dishSalesMap[name]) {

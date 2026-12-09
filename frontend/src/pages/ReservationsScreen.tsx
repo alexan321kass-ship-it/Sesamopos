@@ -208,7 +208,7 @@ export default function ReservationsScreen() {
       // Day Filter
       if (selectedDayFilter === 'HOY' && !isToday(r.date)) return false;
       if (selectedDayFilter === 'MANANA' && !isTomorrow(r.date)) return false;
-      if (selectedDayFilter === 'PROXIMOS' && r.date < Date.now() - 3600000 * 24) return false;
+      if (selectedDayFilter === 'PROXIMOS' && parseDateOrTimestamp(r.date) < Date.now() - 3600000 * 24) return false;
 
       // Status Filter
       if (selectedStatus !== 'TODOS' && r.status !== selectedStatus) return false;
@@ -232,7 +232,8 @@ export default function ReservationsScreen() {
   // Open Create Modal
   const handleOpenCreateModal = () => {
     const now = new Date();
-    const defaultTime = `${String(now.getHours() + 1).padStart(2, '0')}:00`;
+    const nextHour = Math.min(22, Math.max(12, now.getHours() + 1));
+    const defaultTime = `${String(nextHour).padStart(2, '0')}:00`;
 
     setEditingReservation({
       customerName: '',
