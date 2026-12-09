@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, useCallback } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useSearchParams, useNavigate } from 'react-router-dom';
 import {
   Box,
   Typography,
@@ -70,7 +70,7 @@ import {
   Cell
 } from 'recharts';
 import { mockApi } from '../services/mockApi';
-import { Recipe, RecipeIngredient, Product, InventoryItem } from '../types';
+import { Recipe, RecipeIngredient, Product, InventoryItem, Category } from '../types';
 import { useAuthStore } from '../store/authStore';
 import { isStoreProduct } from '../utils/productUtils';
 
@@ -181,12 +181,14 @@ function calculatePortionAnalysis(recipe: Recipe, inventoryList: InventoryItem[]
 }
 
 export default function RecipesScreen() {
+  const navigate = useNavigate();
   const { user } = useAuthStore();
   const isKitchen = user?.role === 'COCINA';
   const canManageRecipes = ['ADMINISTRADOR', 'GERENTE', 'INVENTARIO'].includes(user?.role || '');
 
   const [recipes, setRecipes] = useState<Recipe[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
+  const [catalogCategories, setCatalogCategories] = useState<Category[]>([]);
   const [inventory, setInventory] = useState<InventoryItem[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [seedingSamples, setSeedingSamples] = useState<boolean>(false);
@@ -227,6 +229,23 @@ export default function RecipesScreen() {
   const [searchParams, setSearchParams] = useSearchParams();
   const configureProductId = searchParams.get('configureProduct');
 
+  const categoryNameMap = useMemo(() => {
+    const map = new Map<string, string>();
+    (catalogCategories || []).forEach(c => {
+      if (c && c.id) map.set(String(c.id), c.name || '');
+    });
+    return map;
+  }, [catalogCategories]);
+
+  const isStoreProd = useCallback(
+    (p?: Product | null) => isStoreProduct(p, p?.categoryId ? categoryNameMap.get(String(p.categoryId)) : undefined),
+    [categoryNameMap]
+  );
+
+  const storeProducts = useMemo(() => {
+    return (products || []).filter(p => p && isStoreProd(p));
+  }, [products, isStoreProd]);
+
   // Compute products from catalog that do NOT yet have an associated recipe or whose recipe is PENDIENTE (excluding Tienda products)
   const pendingProducts = useMemo(() => {
     const configuredProductIds = new Set(
@@ -234,8 +253,8 @@ export default function RecipesScreen() {
         .filter(r => r.ingredients && Array.isArray(r.ingredients) && r.ingredients.length > 0 && (r as any).difficulty !== 'PENDIENTE')
         .map(r => String(r.productId))
     );
-    return products.filter(p => !isStoreProduct(p) && !configuredProductIds.has(String(p.id)));
-  }, [products, recipes]);
+    return products.filter(p => p && !isStoreProd(p) && !configuredProductIds.has(String(p.id)));
+  }, [products, recipes, isStoreProd]);
 
   const handleConfigurePendingProduct = useCallback((product: Product) => {
     setIsNewProductMode(false);
@@ -284,14 +303,16 @@ export default function RecipesScreen() {
   const loadData = async (isInitial = false) => {
     try {
       if (isInitial) setLoading(true);
-      const [recList, prodList, invList] = await Promise.all([
+      const [recList, prodList, invList, catList] = await Promise.all([
         mockApi.recipes.getAll(),
         mockApi.products.getAll(),
-        mockApi.inventory.getAll()
+        mockApi.inventory.getAll(),
+        mockApi.categories.getAll(),
       ]);
       setRecipes(recList || []);
       setProducts(prodList || []);
       setInventory(invList || []);
+      setCatalogCategories(catList || []);
       if (isInitial && (recList || []).length === 0 && (prodList || []).length > 0) {
         setMainTab(1);
       }
@@ -415,10 +436,14 @@ export default function RecipesScreen() {
     return Array.from(set);
   }, [recipes]);
 
-  // Filtered recipes
+  // Filtered recipes (excluyendo recetas vacías PENDIENTE que pertenezcan a productos de Tienda)
   const filteredRecipes = useMemo(() => {
     return recipes.filter(r => {
       const fin = getRecipeFinancials(r);
+      const isStore = isStoreProd(fin.product);
+      const isEmptyPending = (!r.ingredients || r.ingredients.length === 0) && (r as any).difficulty === 'PENDIENTE';
+      if (isStore && isEmptyPending) return false;
+
       const prodName = fin.product?.name?.toLowerCase() || r.productName?.toLowerCase() || '';
       const matchesSearch = prodName.includes(searchQuery.toLowerCase()) ||
         (r.preparationInstructions?.toLowerCase().includes(searchQuery.toLowerCase())) ||
@@ -449,12 +474,14 @@ export default function RecipesScreen() {
 
       return true;
     });
-  }, [recipes, inventory, searchQuery, selectedCategory, selectedType, marginFilter, getRecipeFinancials]);
+  }, [recipes, inventory, searchQuery, selectedCategory, selectedType, marginFilter, getRecipeFinancials, isStoreProd]);
 
   // Open Create Modal
   const handleOpenCreateModal = () => {
     const existingProductIds = new Set(recipes.map(r => String(r.productId)));
-    const availableProduct = products.find(p => !existingProductIds.has(String(p.id)));
+    const availableProduct =
+      products.find(p => !isStoreProd(p) && !existingProductIds.has(String(p.id))) ||
+      products.find(p => !isStoreProd(p));
 
     const defaultFirstInv = inventory[0];
 
@@ -1677,6 +1704,11 @@ export default function RecipesScreen() {
                                 <Typography variant="h6" sx={{ fontWeight: 900, color: '#1e290b', lineHeight: 1.2 }}>
                                   {fin.product?.name || recipe.productName || 'Plato'}
                                 </Typography>
+                                {isStoreProd(fin.product) ? (
+                                  <Chip label="🛒 Tienda" size="small" sx={{ height: 20, fontSize: '0.62rem', fontWeight: 900, bgcolor: '#fef3c7', color: '#b45309', border: '1px solid #fde68a' }} />
+                                ) : (
+                                  <Chip label="🍽️ Restaurante" size="small" sx={{ height: 20, fontSize: '0.62rem', fontWeight: 900, bgcolor: '#f0fdf4', color: '#166534', border: '1px solid #bbf7d0' }} />
+                                )}
                                 {recipe.recipeType === 'SUB_RECETA' && (
                                   <Chip label="PREPARACIÓN BASE" size="small" sx={{ height: 20, fontSize: '0.62rem', fontWeight: 900, bgcolor: '#f3e8ff', color: '#7e22ce' }} />
                                 )}
@@ -2086,11 +2118,18 @@ export default function RecipesScreen() {
                     <Box>
                       <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', mb: 1.5, gap: 1 }}>
                         <Box>
-                          <Typography variant="h6" sx={{ fontWeight: 900, color: '#1e290b', lineHeight: 1.2 }}>
-                            {prod.name}
-                          </Typography>
+                          <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.8, flexWrap: 'wrap', mb: 0.4 }}>
+                            <Typography variant="h6" sx={{ fontWeight: 900, color: '#1e290b', lineHeight: 1.2 }}>
+                              {prod.name}
+                            </Typography>
+                            <Chip
+                              label="🍽️ Restaurante"
+                              size="small"
+                              sx={{ height: 20, fontSize: '0.62rem', fontWeight: 900, bgcolor: '#f0fdf4', color: '#166534', border: '1px solid #bbf7d0' }}
+                            />
+                          </Box>
                           <Typography variant="caption" sx={{ color: '#64748b', fontWeight: 600 }}>
-                            SKU: {prod.sku || 'N/A'} • {prod.categoryId ? `Cat: ${prod.categoryId}` : 'Menú General'}
+                            SKU: {prod.sku || 'N/A'} • {prod.categoryId ? (categoryNameMap.get(String(prod.categoryId)) || 'Menú Restaurante') : 'Menú Restaurante'}
                           </Typography>
                         </Box>
                         <Chip
@@ -2150,6 +2189,71 @@ export default function RecipesScreen() {
                 </Grid>
               ))}
             </Grid>
+          )}
+
+          {/* Sección Informativa: Productos de Tienda identificados (No requieren receta) */}
+          {storeProducts.length > 0 && (
+            <Paper
+              elevation={0}
+              sx={{
+                mt: 4,
+                p: 2.5,
+                borderRadius: '20px',
+                border: '1.5px solid #fde68a',
+                bgcolor: '#fffbeb',
+              }}
+            >
+              <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 1.5, mb: 2 }}>
+                <Box>
+                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
+                    <Typography variant="h6" sx={{ fontWeight: 900, color: '#92400e', fontSize: '1.05rem' }}>
+                      🛒 Productos de Tienda Identificados ({storeProducts.length})
+                    </Typography>
+                    <Chip
+                      label="No requieren receta"
+                      size="small"
+                      sx={{ height: 22, fontSize: '0.68rem', fontWeight: 900, bgcolor: '#e0f2fe', color: '#0369a1', border: '1px solid #bae6fd' }}
+                    />
+                  </Box>
+                  <Typography variant="caption" sx={{ color: '#b45309', fontWeight: 600 }}>
+                    Estos productos pertenecen a la Tienda y se controlan directamente por unidades en el módulo de Inventario.
+                  </Typography>
+                </Box>
+                <Button
+                  size="small"
+                  variant="outlined"
+                  onClick={() => navigate('/inventory')}
+                  sx={{
+                    borderRadius: '10px',
+                    fontWeight: 800,
+                    textTransform: 'none',
+                    borderColor: '#d97706',
+                    color: '#92400e',
+                    bgcolor: '#ffffff',
+                    '&:hover': { bgcolor: '#fef3c7', borderColor: '#b45309' },
+                  }}
+                >
+                  Ir a Inventario →
+                </Button>
+              </Box>
+              <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
+                {storeProducts.map(sp => (
+                  <Chip
+                    key={sp.id}
+                    label={`🛒 ${sp.name} • $${(sp.price || 0).toLocaleString()}`}
+                    size="small"
+                    sx={{
+                      bgcolor: '#ffffff',
+                      color: '#78350f',
+                      fontWeight: 800,
+                      border: '1px solid #fcd34d',
+                      borderRadius: '10px',
+                      py: 1.5,
+                    }}
+                  />
+                ))}
+              </Box>
+            </Paper>
           )}
         </Box>
       )}
@@ -2367,7 +2471,7 @@ export default function RecipesScreen() {
                     select
                     fullWidth
                     size="small"
-                    label="Platillo del Menú"
+                    label="Plato del Menú (Restaurante)"
                     value={editingRecipe.productId || ''}
                     onChange={(e) => {
                       const prod = products.find(p => String(p.id) === String(e.target.value));
@@ -2379,12 +2483,29 @@ export default function RecipesScreen() {
                     }}
                     slotProps={{ input: { sx: { fontWeight: 800 } } }}
                   >
-                    {products.map(p => (
-                      <MenuItem key={p.id} value={String(p.id)}>
-                        {p.name} (${p.price.toLocaleString()} COP)
-                      </MenuItem>
-                    ))}
+                    {[...products]
+                      .sort((a, b) => Number(isStoreProd(a)) - Number(isStoreProd(b)))
+                      .map(p => {
+                        const storeFlag = isStoreProd(p);
+                        return (
+                          <MenuItem key={p.id} value={String(p.id)}>
+                            {storeFlag ? '🛒 [Tienda • Sin receta] ' : '🍽️ [Restaurante] '}
+                            {p.name} (${(p.price || 0).toLocaleString()} COP)
+                          </MenuItem>
+                        );
+                      })}
                   </TextField>
+                  {(() => {
+                    const selectedP = products.find(p => String(p.id) === String(editingRecipe.productId));
+                    if (selectedP && isStoreProd(selectedP)) {
+                      return (
+                        <Alert severity="info" sx={{ mt: 1, py: 0.3, borderRadius: '10px', fontSize: '0.75rem', fontWeight: 700 }}>
+                          Este producto está identificado como <strong>🛒 Tienda</strong> (se controla directo en Inventario y no requiere receta).
+                        </Alert>
+                      );
+                    }
+                    return null;
+                  })()}
                 </Grid>
               )}
 
