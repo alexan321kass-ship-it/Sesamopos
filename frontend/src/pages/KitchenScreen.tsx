@@ -97,7 +97,9 @@ export default function KitchenScreen() {
     window.addEventListener('sesamo_orders_updated', handleDataUpdated);
     window.addEventListener('sesamo_deliveries_updated', handleDataUpdated);
 
-    const interval = setInterval(() => loadOrders(false), 2500);
+    const interval = setInterval(() => {
+      if (!document.hidden) loadOrders(false);
+    }, 5000);
 
     return () => {
       window.removeEventListener('sesamo_order_created', handleDataUpdated);

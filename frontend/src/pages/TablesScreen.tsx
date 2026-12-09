@@ -166,7 +166,9 @@ export default function TablesScreen() {
     window.addEventListener('sesamo_cash_updated', loadData);
     window.addEventListener('storage', loadData);
 
-    const interval = setInterval(() => loadData(), 2500);
+    const interval = setInterval(() => {
+      if (!document.hidden) loadData();
+    }, 8000);
 
     return () => {
       window.removeEventListener('sesamo_tables_updated', loadData);

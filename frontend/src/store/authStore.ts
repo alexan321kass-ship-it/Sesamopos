@@ -35,6 +35,7 @@ export const useAuthStore = create<AuthState>((set) => ({
   logout: () => {
     try {
       localStorage.removeItem('sesamo_auth_user');
+      localStorage.removeItem('sesamo_auth_token');
       localStorage.removeItem('sesamo_last_activity');
     } catch (e) {}
     set({ user: null, isAuthenticated: false });

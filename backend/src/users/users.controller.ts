@@ -1,5 +1,30 @@
 import { Controller, Get, Post, Put, Patch, Delete, Param, Body, Headers, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { UsersService } from './users.service.js';
+import { extractBearerToken, verifyJwt } from '../common/utils/jwt.util.js';
+
+const sanitizeUser = (user: any) => {
+  if (!user) return user;
+  const { password: _password, pin: _pin, ...safe } = user;
+  return { ...safe, hasPin: Boolean(_pin) };
+};
+
+const resolveActor = (authHeader?: string, headerRole?: string, headerUserId?: string) => {
+  const token = extractBearerToken(authHeader);
+  if (token) {
+    const verified = verifyJwt(token);
+    if (verified) {
+      return { role: verified.role, userId: verified.sub };
+    }
+  }
+  return { role: headerRole, userId: headerUserId };
+};
+
+const assertAdminRole = (authHeader?: string, headerRole?: string, message = 'Solo el administrador o gerente puede realizar esta acción') => {
+  const actor = resolveActor(authHeader, headerRole);
+  if (!['ADMINISTRADOR', 'ADMIN', 'GERENTE'].includes(actor.role || '')) {
+    throw new ForbiddenException(message);
+  }
+};
 
 @Controller('staff')
 export class StaffController {
@@ -7,7 +32,8 @@ export class StaffController {
 
   @Get()
   async getAll() {
-    return this.usersService.findAll();
+    const users = await this.usersService.findAll();
+    return (users || []).map(sanitizeUser);
   }
 
   @Get('shifts')
@@ -21,10 +47,12 @@ export class StaffController {
   }
 
   @Post('shifts')
-  async addShift(@Body() body: any, @Headers('x-user-role') role?: string) {
-    if (role && !['ADMINISTRADOR', 'GERENTE'].includes(role)) {
-      throw new ForbiddenException('Solo el administrador o gerente puede crear registros de turnos manuales');
-    }
+  async addShift(
+    @Body() body: any,
+    @Headers('authorization') authHeader?: string,
+    @Headers('x-user-role') role?: string,
+  ) {
+    assertAdminRole(authHeader, role, 'Solo el administrador o gerente puede crear registros de turnos manuales');
     return this.usersService.addShift(body);
   }
 
@@ -32,70 +60,84 @@ export class StaffController {
   async getById(@Param('id') id: string) {
     const user = await this.usersService.findById(id);
     if (!user) throw new NotFoundException('Colaborador no encontrado');
-    return user;
+    return sanitizeUser(user);
   }
 
   @Post()
-  async create(@Body() body: any, @Headers('x-user-role') role?: string) {
-    if (role && !['ADMINISTRADOR', 'GERENTE'].includes(role)) {
-      throw new ForbiddenException('Solo el administrador o gerente puede agregar colaboradores');
-    }
-    return this.usersService.addUser(body);
+  async create(
+    @Body() body: any,
+    @Headers('authorization') authHeader?: string,
+    @Headers('x-user-role') role?: string,
+  ) {
+    assertAdminRole(authHeader, role, 'Solo el administrador o gerente puede agregar colaboradores');
+    return sanitizeUser(await this.usersService.addUser(body));
   }
 
   @Put(':id')
-  async update(@Param('id') id: string, @Body() body: any, @Headers('x-user-role') role?: string) {
-    if (role && !['ADMINISTRADOR', 'GERENTE'].includes(role)) {
-      throw new ForbiddenException('Solo el administrador o gerente puede modificar datos del personal');
-    }
-    return this.usersService.updateUser(id, body);
+  async update(
+    @Param('id') id: string,
+    @Body() body: any,
+    @Headers('authorization') authHeader?: string,
+    @Headers('x-user-role') role?: string,
+  ) {
+    assertAdminRole(authHeader, role, 'Solo el administrador o gerente puede modificar datos del personal');
+    return sanitizeUser(await this.usersService.updateUser(id, body));
   }
 
   @Patch(':id')
-  async patch(@Param('id') id: string, @Body() body: any, @Headers('x-user-role') role?: string) {
-    if (role && !['ADMINISTRADOR', 'GERENTE'].includes(role)) {
-      throw new ForbiddenException('Solo el administrador o gerente puede modificar datos del personal');
-    }
-    return this.usersService.updateUser(id, body);
+  async patch(
+    @Param('id') id: string,
+    @Body() body: any,
+    @Headers('authorization') authHeader?: string,
+    @Headers('x-user-role') role?: string,
+  ) {
+    assertAdminRole(authHeader, role, 'Solo el administrador o gerente puede modificar datos del personal');
+    return sanitizeUser(await this.usersService.updateUser(id, body));
   }
 
   @Delete(':id')
-  async delete(@Param('id') id: string, @Headers('x-user-role') role?: string) {
-    if (role && !['ADMINISTRADOR', 'GERENTE'].includes(role)) {
-      throw new ForbiddenException('Solo el administrador o gerente puede eliminar colaboradores');
-    }
+  async delete(
+    @Param('id') id: string,
+    @Headers('authorization') authHeader?: string,
+    @Headers('x-user-role') role?: string,
+  ) {
+    assertAdminRole(authHeader, role, 'Solo el administrador o gerente puede eliminar colaboradores');
     return { success: await this.usersService.deleteUser(id) };
   }
 
   @Post(':id/clock-in')
   async clockIn(@Param('id') id: string) {
-    return this.usersService.clockIn(id);
+    return sanitizeUser(await this.usersService.clockIn(id));
   }
 
   @Post(':id/clock-out')
   async clockOut(
     @Param('id') id: string,
+    @Headers('authorization') authHeader?: string,
     @Headers('x-user-id') userId?: string,
     @Headers('x-user-role') role?: string,
   ) {
-    const isAdmin = role === 'ADMINISTRADOR' || role === 'ADMIN' || role === 'GERENTE';
-    if (!isAdmin && userId && String(userId) !== String(id)) {
+    const actor = resolveActor(authHeader, role, userId);
+    const isAdmin = actor.role === 'ADMINISTRADOR' || actor.role === 'ADMIN' || actor.role === 'GERENTE';
+    if (!isAdmin && actor.userId && String(actor.userId) !== String(id)) {
       throw new ForbiddenException('Solo tienes autorización para finalizar tu respectivo turno');
     }
-    return this.usersService.clockOut(id);
+    return sanitizeUser(await this.usersService.clockOut(id));
   }
 
   @Post(':id/break')
   async setBreak(
     @Param('id') id: string,
+    @Headers('authorization') authHeader?: string,
     @Headers('x-user-id') userId?: string,
     @Headers('x-user-role') role?: string,
   ) {
-    const isAdmin = role === 'ADMINISTRADOR' || role === 'ADMIN' || role === 'GERENTE';
-    if (!isAdmin && userId && String(userId) !== String(id)) {
+    const actor = resolveActor(authHeader, role, userId);
+    const isAdmin = actor.role === 'ADMINISTRADOR' || actor.role === 'ADMIN' || actor.role === 'GERENTE';
+    if (!isAdmin && actor.userId && String(actor.userId) !== String(id)) {
       throw new ForbiddenException('Solo tienes autorización para pausar o reanudar tu respectivo turno');
     }
-    return this.usersService.setBreak(id);
+    return sanitizeUser(await this.usersService.setBreak(id));
   }
 }
 
@@ -105,45 +147,56 @@ export class UsersController {
 
   @Get()
   async getAll() {
-    return this.usersService.findAll();
+    const users = await this.usersService.findAll();
+    return (users || []).map(sanitizeUser);
   }
 
   @Get(':id')
   async getById(@Param('id') id: string) {
     const user = await this.usersService.findById(id);
     if (!user) throw new NotFoundException('Usuario no encontrado');
-    return user;
+    return sanitizeUser(user);
   }
 
   @Post()
-  async create(@Body() body: any, @Headers('x-user-role') role?: string) {
-    if (role && !['ADMINISTRADOR', 'GERENTE'].includes(role)) {
-      throw new ForbiddenException('Solo el administrador o gerente puede crear usuarios');
-    }
-    return this.usersService.addUser(body);
+  async create(
+    @Body() body: any,
+    @Headers('authorization') authHeader?: string,
+    @Headers('x-user-role') role?: string,
+  ) {
+    assertAdminRole(authHeader, role, 'Solo el administrador o gerente puede crear usuarios');
+    return sanitizeUser(await this.usersService.addUser(body));
   }
 
   @Put(':id')
-  async update(@Param('id') id: string, @Body() body: any, @Headers('x-user-role') role?: string) {
-    if (role && !['ADMINISTRADOR', 'GERENTE'].includes(role)) {
-      throw new ForbiddenException('Solo el administrador o gerente puede modificar usuarios');
-    }
-    return this.usersService.updateUser(id, body);
+  async update(
+    @Param('id') id: string,
+    @Body() body: any,
+    @Headers('authorization') authHeader?: string,
+    @Headers('x-user-role') role?: string,
+  ) {
+    assertAdminRole(authHeader, role, 'Solo el administrador o gerente puede modificar usuarios');
+    return sanitizeUser(await this.usersService.updateUser(id, body));
   }
 
   @Patch(':id')
-  async patch(@Param('id') id: string, @Body() body: any, @Headers('x-user-role') role?: string) {
-    if (role && !['ADMINISTRADOR', 'GERENTE'].includes(role)) {
-      throw new ForbiddenException('Solo el administrador o gerente puede modificar usuarios');
-    }
-    return this.usersService.updateUser(id, body);
+  async patch(
+    @Param('id') id: string,
+    @Body() body: any,
+    @Headers('authorization') authHeader?: string,
+    @Headers('x-user-role') role?: string,
+  ) {
+    assertAdminRole(authHeader, role, 'Solo el administrador o gerente puede modificar usuarios');
+    return sanitizeUser(await this.usersService.updateUser(id, body));
   }
 
   @Delete(':id')
-  async delete(@Param('id') id: string, @Headers('x-user-role') role?: string) {
-    if (role && !['ADMINISTRADOR', 'GERENTE'].includes(role)) {
-      throw new ForbiddenException('Solo el administrador o gerente puede eliminar usuarios');
-    }
+  async delete(
+    @Param('id') id: string,
+    @Headers('authorization') authHeader?: string,
+    @Headers('x-user-role') role?: string,
+  ) {
+    assertAdminRole(authHeader, role, 'Solo el administrador o gerente puede eliminar usuarios');
     return { success: await this.usersService.deleteUser(id) };
   }
 }

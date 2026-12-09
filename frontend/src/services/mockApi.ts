@@ -384,12 +384,22 @@ export const saveStoredDeliveries = (deliveries: DeliveryOrder[]) => {
 // Instant zero-delay response for ultra fast UI responsiveness
 const delay = (_ms?: number) => Promise.resolve();
 
-// Reliable fetch helper with 5000ms timeout for database queries
+// Reliable fetch helper with timeout and automatic JWT Authorization header
 const fetchWithTimeout = async (url: string, options: RequestInit = {}, timeoutMs = 25000): Promise<Response> => {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    const response = await fetch(url, { ...options, signal: controller.signal });
+    let authToken: string | null = null;
+    try {
+      authToken = localStorage.getItem('sesamo_auth_token');
+    } catch {}
+
+    const mergedHeaders = new Headers(options.headers || {});
+    if (authToken && !mergedHeaders.has('Authorization')) {
+      mergedHeaders.set('Authorization', `Bearer ${authToken}`);
+    }
+
+    const response = await fetch(url, { ...options, headers: mergedHeaders, signal: controller.signal });
     clearTimeout(timeoutId);
     return response;
   } catch (err) {
@@ -877,12 +887,16 @@ export const mockApi = {
         
         const data = await response.json();
         const loggedUser = data.user;
+        if (data.access_token) {
+          try {
+            localStorage.setItem('sesamo_auth_token', String(data.access_token));
+          } catch {}
+        }
 
         const isLoggedUserAdmin =
           loggedUser.role === 'ADMINISTRADOR' ||
           (loggedUser.role as any) === 'ADMIN' ||
-          (loggedUser.role as any) === 'GERENTE' ||
-          isAdminEmail;
+          (loggedUser.role as any) === 'GERENTE';
 
         // Iniciar turno en memoria frontend si no es admin
         if (!isLoggedUserAdmin) {

@@ -1,6 +1,7 @@
 import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { UsersService } from '../users/users.service.js';
 import { hashPassword, comparePassword } from '../common/utils/hash.util.js';
+import { signJwt } from '../common/utils/jwt.util.js';
 
 @Injectable()
 export class AuthService {
@@ -23,13 +24,10 @@ export class AuthService {
     }
 
     // El Administrador o Gerente es el único que no necesita código PIN de turno para entrar
-    const cleanEmail = (email || '').toLowerCase().trim();
     const isAdmin =
       user.role === 'ADMINISTRADOR' ||
       user.role === 'ADMIN' ||
-      user.role === 'GERENTE' ||
-      cleanEmail === 'admin@sesamo.com' ||
-      cleanEmail.includes('admin');
+      user.role === 'GERENTE';
 
     if (!isAdmin) {
       // Validación obligatoria del código privado / PIN para iniciar turno en el resto del personal
@@ -50,12 +48,17 @@ export class AuthService {
 
     const updatedUser = (await this.usersService.findById(user.id)) || user;
 
-    // Excluimos la contraseña antes de devolver el usuario
-    const { password, ...result } = updatedUser;
+    // Excluimos contraseña y PIN antes de devolver el usuario
+    const { password: _password, pin: _pin, ...result } = updatedUser;
+    const accessToken = signJwt({
+      sub: String(result.id),
+      email: String(result.email || ''),
+      role: String(result.role || ''),
+    });
 
     return {
-      user: result,
-      access_token: 'mock-jwt-token-12345',
+      user: { ...result, hasPin: Boolean(_pin) },
+      access_token: accessToken,
     };
   }
 }

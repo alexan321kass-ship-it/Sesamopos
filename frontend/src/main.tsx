@@ -7,6 +7,7 @@ import ErrorBoundary from './components/ErrorBoundary.tsx'
 try {
   const keysToKeep = new Set([
     'sesamo_auth_user',
+    'sesamo_auth_token',
     'sesamo_last_activity',
     'sesamo_sidebar_open',
     'sesamo_ticket_width',

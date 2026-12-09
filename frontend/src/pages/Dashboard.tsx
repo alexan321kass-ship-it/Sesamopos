@@ -149,7 +149,9 @@ export default function Dashboard() {
     window.addEventListener('sesamo_staff_updated', handleUpdate);
     window.addEventListener('storage', handleUpdate);
 
-    const interval = setInterval(() => loadData(), 3000);
+    const interval = setInterval(() => {
+      if (!document.hidden) loadData();
+    }, 10000);
 
     return () => {
       unsubscribe();
