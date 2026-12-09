@@ -60,6 +60,8 @@ model Product {
   cost        Float?
   imageUrl    String?
   tags        Json?
+  productType String?     @default("RESTAURANTE")
+  modifiers   Json?
   rating      Float?
   calories    String?
   isAvailable Boolean     @default(true)

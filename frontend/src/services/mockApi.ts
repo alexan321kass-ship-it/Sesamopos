@@ -54,64 +54,7 @@ export const saveStoredShifts = (shifts: StaffShiftRecord[]) => {
 let memoryShiftLogsCache: ShiftAuditLog[] | null = null;
 export const getStoredShiftLogs = (): ShiftAuditLog[] => {
   if (memoryShiftLogsCache) return memoryShiftLogsCache;
-  const today = getColombiaDateStr();
-  memoryShiftLogsCache = [
-    {
-      id: 'log-init-1',
-      timestamp: Date.now() - 3600000 * 3.5,
-      date: today,
-      time: '09:00',
-      staffId: '1',
-      staffName: 'Administrador General',
-      role: 'ADMINISTRADOR',
-      eventType: 'INICIO_TURNO',
-      description: 'Apertura general del restaurante y verificación de puestos.',
-    },
-    {
-      id: 'log-init-2',
-      timestamp: Date.now() - 3600000 * 2.8,
-      date: today,
-      time: '10:00',
-      staffId: '5',
-      staffName: 'Andrea Silva',
-      role: 'GERENTE',
-      eventType: 'INICIO_TURNO',
-      description: 'Inicio de turno en supervisión de servicio.',
-    },
-    {
-      id: 'log-init-3',
-      timestamp: Date.now() - 3600000 * 2.2,
-      date: today,
-      time: '11:00',
-      staffId: '3',
-      staffName: 'Laura Gómez',
-      role: 'CAJERO',
-      eventType: 'INICIO_TURNO',
-      description: 'Fichaje e inicio de turno en Caja Central #1.',
-    },
-    {
-      id: 'log-init-4',
-      timestamp: Date.now() - 3600000 * 1.8,
-      date: today,
-      time: '11:30',
-      staffId: '2',
-      staffName: 'Carlos Ruiz',
-      role: 'MESERO',
-      eventType: 'INICIO_TURNO',
-      description: 'Inicio de turno en atención de mesas salón comedor.',
-    },
-    {
-      id: 'log-init-5',
-      timestamp: Date.now() - 3600000 * 1.2,
-      date: today,
-      time: '11:45',
-      staffId: '8',
-      staffName: 'Sofía López',
-      role: 'MESERO',
-      eventType: 'PAUSA_INICIADA',
-      description: 'Pausa de turno iniciada (salida a descanso/refrigerio).',
-    },
-  ];
+  memoryShiftLogsCache = [];
   return memoryShiftLogsCache;
 };
 
@@ -1078,6 +1021,8 @@ export const mockApi = {
           cost: productData.cost,
           imageUrl: productData.imageUrl,
           tags: productData.tags,
+          productType: productData.productType,
+          modifiers: productData.modifiers,
           calories: productData.calories,
           isAvailable: productData.isAvailable,
           isActive: productData.isActive,
@@ -3145,13 +3090,29 @@ export const mockApi = {
 
       return member;
     },
+    verifyPin: async (id: string, pin: string): Promise<boolean> => {
+      try {
+        const response = await fetchWithTimeout(`${getApiUrl()}/staff/${id}/verify-pin`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ pin: String(pin || '').trim() }),
+        });
+        if (response.ok) {
+          const data = await response.json();
+          return Boolean(data?.valid);
+        }
+      } catch (e) {}
+      const staff = getStoredStaff().find(s => String(s.id) === String(id));
+      if (staff?.pin) return String(pin || '').trim() === String(staff.pin).trim();
+      return false;
+    },
     getShiftLogs: async (): Promise<ShiftAuditLog[]> => {
       try {
         const response = await fetchWithTimeout(`${getApiUrl()}/staff/shifts/logs`);
         if (response.ok) {
           const logs = await response.json();
-          if (Array.isArray(logs) && logs.length > 0) {
-            saveStoredShiftLogs(logs);
+          if (Array.isArray(logs)) {
+            memoryShiftLogsCache = logs;
             return logs;
           }
         }
@@ -3163,8 +3124,8 @@ export const mockApi = {
         const response = await fetchWithTimeout(`${getApiUrl()}/staff/shifts`);
         if (response.ok) {
           const shifts = await response.json();
-          if (Array.isArray(shifts) && shifts.length > 0) {
-            saveStoredShifts(shifts);
+          if (Array.isArray(shifts)) {
+            memoryShiftsCache = shifts;
             return shifts;
           }
         }

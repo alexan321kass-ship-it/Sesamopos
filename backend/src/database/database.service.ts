@@ -42,6 +42,8 @@ export class DatabaseService implements OnModuleInit {
 
   private async ensureSchemaColumns() {
     const statements = [
+      `ALTER TABLE "Product" ADD COLUMN IF NOT EXISTS "productType" TEXT DEFAULT 'RESTAURANTE'`,
+      `ALTER TABLE "Product" ADD COLUMN IF NOT EXISTS "modifiers" JSONB`,
       `ALTER TABLE "Order" ADD COLUMN IF NOT EXISTS "tip" DOUBLE PRECISION DEFAULT 0`,
       `ALTER TABLE "Order" ADD COLUMN IF NOT EXISTS "cashReceived" DOUBLE PRECISION`,
       `ALTER TABLE "Order" ADD COLUMN IF NOT EXISTS "changeGiven" DOUBLE PRECISION`,
@@ -620,7 +622,14 @@ export class DatabaseService implements OnModuleInit {
         })) as unknown as T;
       }
       case 'categories':
-        return (await this.prisma.category.create({ data: { ...item, id } })) as unknown as T;
+        return (await this.prisma.category.create({
+          data: {
+            id,
+            name: String(item.name || '').trim(),
+            description: item.description ? String(item.description) : null,
+            isActive: item.isActive !== false,
+          },
+        })) as unknown as T;
       case 'products': {
         const cleanProductData: any = {
           id,
@@ -631,6 +640,8 @@ export class DatabaseService implements OnModuleInit {
           cost: item.cost !== undefined && item.cost !== null ? Number(item.cost) : null,
           imageUrl: item.imageUrl ? String(item.imageUrl) : null,
           tags: Array.isArray(item.tags) ? item.tags : [],
+          productType: item.productType === 'TIENDA' ? 'TIENDA' : 'RESTAURANTE',
+          modifiers: Array.isArray(item.modifiers) ? item.modifiers : [],
           calories: item.calories ? String(item.calories) : null,
           isAvailable: item.isAvailable !== false,
           isActive: item.isActive !== false,
@@ -737,31 +748,44 @@ export class DatabaseService implements OnModuleInit {
       case 'cashRegisters':
         return (await this.prisma.cashRegister.create({
           data: {
-            ...item,
             id,
+            name: item.name ? String(item.name) : 'Caja Principal (POS)',
+            openedBy: item.openedBy ? String(item.openedBy) : 'Cajero Sésamo',
             openedAt: Number(item.openedAt) || Date.now(),
             initialAmount: Number(item.initialAmount) || 0,
             currentAmount: Number(item.currentAmount) || 0,
+            isOpen: item.isOpen !== false,
+            closedAt: item.closedAt ? Number(item.closedAt) : null,
+            closedBy: item.closedBy ? String(item.closedBy) : null,
+            countedCash: item.countedCash !== undefined && item.countedCash !== null ? Number(item.countedCash) : null,
+            notes: item.notes ? String(item.notes) : null,
           },
         })) as unknown as T;
       case 'cashMovements':
         return (await this.prisma.cashMovement.create({
           data: {
-            ...item,
             id,
+            registerId: item.registerId ? String(item.registerId) : null,
+            type: String(item.type || 'GASTO'),
             amount: Number(item.amount) || 0,
+            reason: String(item.reason || ''),
             date: Number(item.date) || Date.now(),
           },
         })) as unknown as T;
       case 'cashHistory':
         return (await this.prisma.cashHistory.create({
           data: {
-            ...item,
             id,
+            registerId: item.registerId ? String(item.registerId) : null,
+            openedBy: item.openedBy ? String(item.openedBy) : 'Cajero Sésamo',
             openedAt: Number(item.openedAt) || Date.now(),
+            closedBy: item.closedBy ? String(item.closedBy) : null,
             closedAt: Number(item.closedAt) || Date.now(),
             initialAmount: Number(item.initialAmount) || 0,
             countedCash: Number(item.countedCash) || 0,
+            notes: item.notes ? String(item.notes) : null,
+            movements: item.movements ?? [],
+            snapshot: item.snapshot ?? null,
           },
         })) as unknown as T;
       case 'deliveries':
@@ -793,10 +817,19 @@ export class DatabaseService implements OnModuleInit {
       case 'inventory':
         return (await this.prisma.inventoryItem.create({
           data: {
-            ...item,
             id,
-            currentStock: Number(item.currentStock) || 0,
-            minStock: Number(item.minStock) || 0,
+            sku: item.sku ? String(item.sku) : null,
+            code: item.code ? String(item.code) : null,
+            name: String(item.name || '').trim(),
+            category: item.category ? String(item.category) : null,
+            currentStock: Math.max(0, Number(item.currentStock) || 0),
+            minStock: Math.max(0, Number(item.minStock) || 0),
+            maxStock: item.maxStock !== undefined && item.maxStock !== null ? Number(item.maxStock) : null,
+            unit: item.unit ? String(item.unit) : 'unid',
+            costPerUnit: Number(item.costPerUnit ?? item.unitCost) || 0,
+            unitCost: Number(item.unitCost ?? item.costPerUnit) || 0,
+            supplier: item.supplier ? String(item.supplier) : null,
+            isActive: item.isActive !== false,
           },
         })) as unknown as T;
       case 'suppliers':
@@ -964,21 +997,24 @@ export class DatabaseService implements OnModuleInit {
         const current = await this.prisma.user.findUnique({ where: { id: strId } });
         if (!current) return null;
         const updated = updater(current as unknown as T) as any;
-        let password = updated.password;
-        if (password && password !== current.password && !isPasswordHashed(password)) {
-          password = await hashPassword(password);
+        const rawPassword = typeof updated.password === 'string' ? updated.password.trim() : '';
+        let passwordToSave: string | undefined = undefined;
+        if (rawPassword.length > 0 && rawPassword !== current.password) {
+          passwordToSave = isPasswordHashed(rawPassword) ? rawPassword : await hashPassword(rawPassword);
         }
+        const rawPin = typeof updated.pin === 'string' ? updated.pin.trim() : '';
+        const pinToSave: string | undefined = rawPin.length > 0 ? rawPin : undefined;
         return (await this.prisma.user.update({
           where: { id: strId },
           data: {
             name: updated.name !== undefined ? updated.name : undefined,
             email: updated.email !== undefined ? updated.email : undefined,
-            password: password !== undefined ? password : undefined,
+            password: passwordToSave,
             role: updated.role !== undefined ? updated.role : undefined,
             isActive: updated.isActive !== undefined ? Boolean(updated.isActive) : undefined,
             phone: updated.phone !== undefined ? updated.phone : undefined,
             documentId: updated.documentId !== undefined ? updated.documentId : undefined,
-            pin: updated.pin !== undefined ? updated.pin : undefined,
+            pin: pinToSave,
             avatarUrl: updated.avatarUrl !== undefined ? updated.avatarUrl : undefined,
             hireDate: updated.hireDate !== undefined ? updated.hireDate : undefined,
             hourlyRate: updated.hourlyRate !== undefined ? Number(updated.hourlyRate) : undefined,
@@ -1063,7 +1099,18 @@ export class DatabaseService implements OnModuleInit {
         const updated = updater(current as unknown as T) as any;
         return (await this.prisma.cashRegister.update({
           where: { id: strId },
-          data: updated,
+          data: {
+            name: updated.name !== undefined ? String(updated.name) : undefined,
+            openedBy: updated.openedBy !== undefined ? String(updated.openedBy) : undefined,
+            openedAt: updated.openedAt !== undefined ? Number(updated.openedAt) : undefined,
+            initialAmount: updated.initialAmount !== undefined ? Number(updated.initialAmount) : undefined,
+            currentAmount: updated.currentAmount !== undefined ? Number(updated.currentAmount) : undefined,
+            isOpen: updated.isOpen !== undefined ? Boolean(updated.isOpen) : undefined,
+            closedAt: updated.closedAt !== undefined ? (updated.closedAt ? Number(updated.closedAt) : null) : undefined,
+            closedBy: updated.closedBy !== undefined ? (updated.closedBy ? String(updated.closedBy) : null) : undefined,
+            countedCash: updated.countedCash !== undefined ? (updated.countedCash !== null ? Number(updated.countedCash) : null) : undefined,
+            notes: updated.notes !== undefined ? (updated.notes ? String(updated.notes) : null) : undefined,
+          },
         })) as unknown as T;
       }
       case 'deliveries': {
@@ -1120,7 +1167,20 @@ export class DatabaseService implements OnModuleInit {
         const updated = updater(current as unknown as T) as any;
         return (await this.prisma.inventoryItem.update({
           where: { id: strId },
-          data: updated,
+          data: {
+            sku: updated.sku !== undefined ? (updated.sku ? String(updated.sku) : null) : undefined,
+            code: updated.code !== undefined ? (updated.code ? String(updated.code) : null) : undefined,
+            name: updated.name !== undefined ? String(updated.name).trim() : undefined,
+            category: updated.category !== undefined ? (updated.category ? String(updated.category) : null) : undefined,
+            currentStock: updated.currentStock !== undefined ? Math.max(0, Number(updated.currentStock) || 0) : undefined,
+            minStock: updated.minStock !== undefined ? Math.max(0, Number(updated.minStock) || 0) : undefined,
+            maxStock: updated.maxStock !== undefined ? (updated.maxStock !== null ? Number(updated.maxStock) : null) : undefined,
+            unit: updated.unit !== undefined ? String(updated.unit) : undefined,
+            costPerUnit: updated.costPerUnit !== undefined ? Number(updated.costPerUnit) || 0 : undefined,
+            unitCost: updated.unitCost !== undefined ? Number(updated.unitCost) || 0 : undefined,
+            supplier: updated.supplier !== undefined ? (updated.supplier ? String(updated.supplier) : null) : undefined,
+            isActive: updated.isActive !== undefined ? Boolean(updated.isActive) : undefined,
+          },
         })) as unknown as T;
       }
       case 'suppliers': {
@@ -1129,7 +1189,18 @@ export class DatabaseService implements OnModuleInit {
         const updated = updater(current as unknown as T) as any;
         return (await this.prisma.supplier.update({
           where: { id: strId },
-          data: updated,
+          data: {
+            name: updated.name !== undefined ? String(updated.name).trim() : undefined,
+            contactName: updated.contactName !== undefined ? (updated.contactName ? String(updated.contactName) : null) : undefined,
+            phone: updated.phone !== undefined ? (updated.phone ? String(updated.phone) : null) : undefined,
+            email: updated.email !== undefined ? (updated.email ? String(updated.email) : null) : undefined,
+            category: updated.category !== undefined ? String(updated.category) : undefined,
+            leadTimeDays: updated.leadTimeDays !== undefined ? Number(updated.leadTimeDays) || 1 : undefined,
+            isActive: updated.isActive !== undefined ? Boolean(updated.isActive) : undefined,
+            address: updated.address !== undefined ? (updated.address ? String(updated.address) : null) : undefined,
+            taxId: updated.taxId !== undefined ? (updated.taxId ? String(updated.taxId) : null) : undefined,
+            notes: updated.notes !== undefined ? (updated.notes ? String(updated.notes) : null) : undefined,
+          },
         })) as unknown as T;
       }
       case 'purchases': {
@@ -1138,7 +1209,20 @@ export class DatabaseService implements OnModuleInit {
         const updated = updater(current as unknown as T) as any;
         return (await this.prisma.purchaseOrder.update({
           where: { id: strId },
-          data: updated,
+          data: {
+            orderNumber: updated.orderNumber !== undefined ? String(updated.orderNumber) : undefined,
+            supplierId: updated.supplierId !== undefined ? String(updated.supplierId) : undefined,
+            supplierName: updated.supplierName !== undefined ? String(updated.supplierName) : undefined,
+            items: updated.items !== undefined ? updated.items : undefined,
+            subtotal: updated.subtotal !== undefined ? Number(updated.subtotal) || 0 : undefined,
+            tax: updated.tax !== undefined ? Number(updated.tax) || 0 : undefined,
+            total: updated.total !== undefined ? Number(updated.total) || 0 : undefined,
+            status: updated.status !== undefined ? String(updated.status) : undefined,
+            expectedDeliveryDate: updated.expectedDeliveryDate !== undefined ? (updated.expectedDeliveryDate ? Number(updated.expectedDeliveryDate) : null) : undefined,
+            receivedAt: updated.receivedAt !== undefined ? (updated.receivedAt ? Number(updated.receivedAt) : null) : undefined,
+            notes: updated.notes !== undefined ? (updated.notes ? String(updated.notes) : null) : undefined,
+            invoiceNumber: updated.invoiceNumber !== undefined ? (updated.invoiceNumber ? String(updated.invoiceNumber) : null) : undefined,
+          },
         })) as unknown as T;
       }
       case 'recipes': {
@@ -1150,7 +1234,18 @@ export class DatabaseService implements OnModuleInit {
         const updated = updater(current as unknown as T) as any;
         return (await this.prisma.recipe.update({
           where: { id: current.id },
-          data: updated,
+          data: {
+            productName: updated.productName !== undefined ? String(updated.productName) : undefined,
+            costTotal: updated.costTotal !== undefined ? Number(updated.costTotal) || 0 : undefined,
+            portionCount: (updated.portionCount ?? updated.portions) !== undefined ? Number(updated.portionCount ?? updated.portions) || 1 : undefined,
+            preparationMinutes: (updated.preparationMinutes ?? updated.preparationTimeMinutes) !== undefined ? Number(updated.preparationMinutes ?? updated.preparationTimeMinutes) || 15 : undefined,
+            difficulty: updated.difficulty !== undefined ? String(updated.difficulty) : undefined,
+            station: updated.station !== undefined ? String(updated.station) : undefined,
+            steps: (updated.steps ?? updated.preparationInstructions) !== undefined ? (updated.steps ?? updated.preparationInstructions) : undefined,
+            ingredients: updated.ingredients !== undefined ? updated.ingredients : undefined,
+            wastePercentage: (updated.wastePercentage ?? updated.wasteMarginPercentage) !== undefined ? Number(updated.wastePercentage ?? updated.wasteMarginPercentage) || 0 : undefined,
+            lastUpdated: Number(updated.lastUpdated ?? updated.updatedAt) || Date.now(),
+          },
         })) as unknown as T;
       }
       case 'customers': {
@@ -1159,7 +1254,20 @@ export class DatabaseService implements OnModuleInit {
         const updated = updater(current as unknown as T) as any;
         return (await this.prisma.customer.update({
           where: { id: strId },
-          data: updated,
+          data: {
+            name: updated.name !== undefined ? String(updated.name).trim() : undefined,
+            email: updated.email !== undefined ? (updated.email ? String(updated.email) : null) : undefined,
+            phone: updated.phone !== undefined ? String(updated.phone) : undefined,
+            documentId: updated.documentId !== undefined ? (updated.documentId ? String(updated.documentId) : null) : undefined,
+            address: updated.address !== undefined ? (updated.address ? String(updated.address) : null) : undefined,
+            loyaltyPoints: updated.loyaltyPoints !== undefined ? Number(updated.loyaltyPoints) || 0 : undefined,
+            totalOrders: updated.totalOrders !== undefined ? Number(updated.totalOrders) || 0 : undefined,
+            totalSpent: updated.totalSpent !== undefined ? Number(updated.totalSpent) || 0 : undefined,
+            lastVisit: updated.lastVisit !== undefined ? (updated.lastVisit ? Number(updated.lastVisit) : null) : undefined,
+            notes: updated.notes !== undefined ? (updated.notes ? String(updated.notes) : null) : undefined,
+            favoriteDishes: updated.favoriteDishes !== undefined ? updated.favoriteDishes : undefined,
+            tier: updated.tier !== undefined ? String(updated.tier) : undefined,
+          },
         })) as unknown as T;
       }
       case 'reservations': {
@@ -1253,6 +1361,8 @@ export class DatabaseService implements OnModuleInit {
           cost: updated.cost !== undefined ? (updated.cost !== null ? Number(updated.cost) : null) : undefined,
           imageUrl: updated.imageUrl !== undefined ? (updated.imageUrl ? String(updated.imageUrl) : null) : undefined,
           tags: updated.tags !== undefined ? (Array.isArray(updated.tags) ? updated.tags : []) : undefined,
+          productType: updated.productType !== undefined ? (updated.productType === 'TIENDA' ? 'TIENDA' : 'RESTAURANTE') : undefined,
+          modifiers: updated.modifiers !== undefined ? (Array.isArray(updated.modifiers) ? updated.modifiers : []) : undefined,
           rating: updated.rating !== undefined ? Number(updated.rating) : undefined,
           calories: updated.calories !== undefined ? String(updated.calories) : undefined,
           isAvailable: updated.isAvailable !== undefined ? Boolean(updated.isAvailable) : undefined,

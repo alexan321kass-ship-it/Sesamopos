@@ -160,7 +160,8 @@ export default function BillingModal({ open, onClose, order, table, onPaymentSuc
 
         const calculatedTax = Math.round(sub * taxRate);
         const initialTip = Math.round(sub * (defTip / 100));
-        const initialTotal = sub + calculatedTax + initialTip;
+        const initialDeliveryFee = Number((order as any)?.deliveryFee) || 0;
+        const initialTotal = sub + calculatedTax + initialTip + initialDeliveryFee;
 
         setCashReceived(Math.ceil(initialTotal / 1000) * 1000);
         setCashPart(Math.floor(initialTotal / 2));
@@ -216,7 +217,8 @@ export default function BillingModal({ open, onClose, order, table, onPaymentSuc
   const tax = Math.round(subtotal * taxRate);
 
   const tip = Math.round(subtotal * (Math.max(0, tipPercentage) / 100));
-  const grandTotal = Math.max(0, subtotal + tax + tip - discountAmount);
+  const deliveryFee = Number((order as any)?.deliveryFee) || 0;
+  const grandTotal = Math.max(0, subtotal + tax + tip + deliveryFee - discountAmount);
 
   // Mantener sincronizado el desglose de pago MIXTO cuando cambie propina o descuento
   useEffect(() => {
@@ -318,20 +320,39 @@ export default function BillingModal({ open, onClose, order, table, onPaymentSuc
         ] : undefined
       };
 
-      // Si la orden ya existía en base de datos la actualizamos a PAGADO; si era un borrador de POS la creamos directamente como PAGADO
-      try {
-        if (order.id && !order.id.startsWith('draft-')) {
-          await mockApi.orders.updateOrder(order.id, paymentData);
-        } else {
-          throw new Error('Draft order');
+      // Detectar si es un pedido a domicilio para actualizarlo en deliveries (nunca duplicar en orders)
+      const isDeliveryOrder =
+        order.type === 'DOMICILIO' ||
+        String(order.orderNumber || '').startsWith('DOM-') ||
+        'deliveryStatus' in (order as any);
+
+      if (isDeliveryOrder && order.id && !order.id.startsWith('draft-')) {
+        await mockApi.deliveries.update(order.id, {
+          status: 'PAGADO',
+          paymentMethod: paymentMethod as any,
+          subtotal,
+          discount: discountAmount,
+          tax,
+          total: grandTotal,
+          cashAmountPaidWith: paymentMethod === 'EFECTIVO' ? cashReceived : undefined,
+          ...(paymentMethod === 'EFECTIVO' ? { cashGiven: cashReceived, changeDue: changeGiven } : {}),
+        } as any);
+      } else {
+        // Si la orden ya existía en base de datos la actualizamos a PAGADO; si era un borrador de POS la creamos directamente como PAGADO
+        try {
+          if (order.id && !order.id.startsWith('draft-')) {
+            await mockApi.orders.updateOrder(order.id, paymentData);
+          } else {
+            throw new Error('Draft order');
+          }
+        } catch (errNotFound) {
+          const { id, createdAt, ...orderDataToCreate } = order;
+          await mockApi.orders.create({
+            ...orderDataToCreate,
+            ...paymentData,
+            orderNumber: order.orderNumber || Math.floor(1000 + Math.random() * 9000).toString(),
+          });
         }
-      } catch (errNotFound) {
-        const { id, createdAt, ...orderDataToCreate } = order;
-        await mockApi.orders.create({
-          ...orderDataToCreate,
-          ...paymentData,
-          orderNumber: order.orderNumber || Math.floor(1000 + Math.random() * 9000).toString(),
-        });
       }
 
       // Synchronize with Customer CRM if customer document provided
@@ -355,7 +376,7 @@ export default function BillingModal({ open, onClose, order, table, onPaymentSuc
       // Si la cuenta se está cobrando después de que la comida ya fue servida (ENTREGADO), la mesa se libera (DISPONIBLE).
       // Si es un cobro por adelantado (mostrador/autoservicio), la mesa permanece OCUPADA mientras los comensales comen.
       const tableIdAssigned = table?.id || order.tableId;
-      if (tableIdAssigned && String(tableIdAssigned).toLowerCase() !== 'barra') {
+      if (!isDeliveryOrder && tableIdAssigned && String(tableIdAssigned).toLowerCase() !== 'barra') {
         try {
           await mockApi.tables.updateStatus(tableIdAssigned, isAlreadyServed ? 'DISPONIBLE' : 'OCUPADA');
         } catch (e) {
@@ -363,10 +384,13 @@ export default function BillingModal({ open, onClose, order, table, onPaymentSuc
         }
       }
 
-      // Solo sonar campana y notificar nueva comanda a KDS si el pedido NO estaba ya servido
-      if (!isAlreadyServed) {
+      // Solo sonar campana y notificar nueva comanda a KDS si el pedido NO estaba ya servido ni era un domicilio ya enviado
+      if (!isAlreadyServed && !isDeliveryOrder) {
         playKitchenBellSound();
         notifyRealtimeEvent('sesamo_order_created');
+      }
+      if (isDeliveryOrder) {
+        notifyRealtimeEvent('sesamo_deliveries_updated');
       }
       notifyRealtimeEvent('sesamo_orders_updated');
       notifyRealtimeEvent('sesamo_cash_updated');

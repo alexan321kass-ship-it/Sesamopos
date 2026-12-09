@@ -566,17 +566,47 @@ export default function PosScreen() {
     await executeSendToKitchen(posStore.currentTableId);
   };
 
+  const getItemsNeedingStockCheck = async () => {
+    if (!posStore.editingOrderId) return posStore.items;
+    try {
+      const allOrders = await mockApi.orders.getAll();
+      const existing = allOrders.find(o => o.id === posStore.editingOrderId);
+      if (!existing || !Array.isArray(existing.items)) return posStore.items;
+      const existingQtyByProduct: Record<string, number> = {};
+      existing.items.forEach(it => {
+        existingQtyByProduct[it.productId] = (existingQtyByProduct[it.productId] || 0) + (it.quantity || 1);
+      });
+      const deltaItems: typeof posStore.items = [];
+      posStore.items.forEach(it => {
+        const alreadyCounted = existingQtyByProduct[it.productId] || 0;
+        if (alreadyCounted >= it.quantity) {
+          existingQtyByProduct[it.productId] = alreadyCounted - it.quantity;
+        } else {
+          const extraQty = it.quantity - alreadyCounted;
+          existingQtyByProduct[it.productId] = 0;
+          deltaItems.push({ ...it, quantity: extraQty });
+        }
+      });
+      return deltaItems;
+    } catch {
+      return [];
+    }
+  };
+
   const executeSendToKitchen = async (tableId: string | null) => {
     if (posStore.items.length === 0 || isSubmittingKitchen) return;
 
-    // Validación estricta previa de existencias en bodega
-    const stockCheck = mockApi.inventory.checkStockAvailability(posStore.items);
-    if (!stockCheck.valid) {
-      const errorList = stockCheck.errors
-        .map(e => `• ${e.productName}: pides ${e.requested}, disponible ${e.available} (${e.missingIngredient || 'Stock'})`)
-        .join('\n');
-      alert(`❌ No es posible enviar el pedido por falta de inventario:\n\n${errorList}\n\nPor favor ajusta las cantidades en la comanda antes de continuar.`);
-      return;
+    // Validación estricta previa de existencias en bodega (solo ítems nuevos si estamos editando una orden)
+    const itemsToValidate = await getItemsNeedingStockCheck();
+    if (itemsToValidate.length > 0) {
+      const stockCheck = mockApi.inventory.checkStockAvailability(itemsToValidate);
+      if (!stockCheck.valid) {
+        const errorList = stockCheck.errors
+          .map(e => `• ${e.productName}: pides ${e.requested}, disponible ${e.available} (${e.missingIngredient || 'Stock'})`)
+          .join('\n');
+        alert(`❌ No es posible enviar el pedido por falta de inventario:\n\n${errorList}\n\nPor favor ajusta las cantidades en la comanda antes de continuar.`);
+        return;
+      }
     }
 
     setIsSubmittingKitchen(true);
@@ -602,8 +632,8 @@ export default function PosScreen() {
           totalOrders: 1,
         };
 
-        const deliveryFee = Number(deliveryForm.deliveryFee) || 5000;
-        const total = totals.subtotal + deliveryFee;
+        const deliveryFee = Number.isFinite(Number(deliveryForm.deliveryFee)) ? Math.max(0, Number(deliveryForm.deliveryFee)) : 0;
+        const total = totals.subtotal + totals.tax + deliveryFee;
 
         const newDelivery = await mockApi.deliveries.create({
           orderNumber: `DOM-${Math.floor(1000 + Math.random() * 9000)}`,
@@ -622,8 +652,8 @@ export default function PosScreen() {
           paymentMethod: deliveryForm.paymentMethod || 'EFECTIVO',
           cashAmountPaidWith: deliveryForm.cashAmountPaidWith,
           deliveryNotes: deliveryForm.notes,
-          waiterId: user?.id || '2',
-          waiterName: user?.name || 'Carlos Ruiz'
+          waiterId: user?.id || '1',
+          waiterName: user?.name || 'Atención General'
         });
 
         // Aseguramos la reproducción del timbre de cocina
@@ -647,8 +677,8 @@ export default function PosScreen() {
           tax: totals.tax,
           total: totals.total,
           status: newStatus,
-          waiterId: user?.id || '2',
-          waiterName: user?.name || 'Carlos Ruiz'
+          waiterId: user?.id || '1',
+          waiterName: user?.name || 'Atención General'
         });
 
         if (tableId && !isBarSale) {
@@ -673,8 +703,8 @@ export default function PosScreen() {
           status: 'CREADO',
           type: isBarSale ? 'BARRA' : 'MESA',
           tableId: isBarSale ? 'Barra' : (tableId || undefined),
-          waiterId: user?.id || '2',
-          waiterName: user?.name || 'Carlos Ruiz'
+          waiterId: user?.id || '1',
+          waiterName: user?.name || 'Atención General'
         });
 
         if (tableId && !isBarSale) {
@@ -713,14 +743,17 @@ export default function PosScreen() {
   const executeOpenBilling = async (tableId: string | null) => {
     if (posStore.items.length === 0) return;
 
-    // Validación estricta previa de existencias en bodega
-    const stockCheck = mockApi.inventory.checkStockAvailability(posStore.items);
-    if (!stockCheck.valid) {
-      const errorList = stockCheck.errors
-        .map(e => `• ${e.productName}: pides ${e.requested}, disponible ${e.available} (${e.missingIngredient || 'Stock'})`)
-        .join('\n');
-      alert(`❌ No es posible proceder al cobro por falta de inventario:\n\n${errorList}\n\nPor favor ajusta las cantidades en la comanda antes de continuar.`);
-      return;
+    // Validación estricta previa de existencias en bodega (solo ítems nuevos si estamos editando una orden)
+    const itemsToValidate = await getItemsNeedingStockCheck();
+    if (itemsToValidate.length > 0) {
+      const stockCheck = mockApi.inventory.checkStockAvailability(itemsToValidate);
+      if (!stockCheck.valid) {
+        const errorList = stockCheck.errors
+          .map(e => `• ${e.productName}: pides ${e.requested}, disponible ${e.available} (${e.missingIngredient || 'Stock'})`)
+          .join('\n');
+        alert(`❌ No es posible proceder al cobro por falta de inventario:\n\n${errorList}\n\nPor favor ajusta las cantidades en la comanda antes de continuar.`);
+        return;
+      }
     }
 
     const isDelivery = tableId === 'DOMICILIO' || tableId === 'Domicilio';
@@ -765,8 +798,8 @@ export default function PosScreen() {
           paymentMethod: deliveryForm.paymentMethod || 'EFECTIVO',
           cashAmountPaidWith: deliveryForm.cashAmountPaidWith,
           deliveryNotes: deliveryForm.notes,
-          waiterId: user?.id || '2',
-          waiterName: user?.name || 'Carlos Ruiz'
+          waiterId: user?.id || '1',
+          waiterName: user?.name || 'Atención General'
         });
 
         playKitchenBellSound();

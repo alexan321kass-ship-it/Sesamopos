@@ -105,6 +105,15 @@ export class StaffController {
     return { success: await this.usersService.deleteUser(id) };
   }
 
+  @Post(':id/verify-pin')
+  async verifyPin(@Param('id') id: string, @Body() body: { pin?: string }) {
+    const user = await this.usersService.findById(id);
+    if (!user) throw new NotFoundException('Colaborador no encontrado');
+    const expectedPin = String(user.pin || '1234').trim();
+    const providedPin = String(body?.pin || '').trim();
+    return { valid: providedPin.length > 0 && providedPin === expectedPin };
+  }
+
   @Post(':id/clock-in')
   async clockIn(@Param('id') id: string) {
     return sanitizeUser(await this.usersService.clockIn(id));

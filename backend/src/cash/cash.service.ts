@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, BadRequestException, ConflictException } from '@nestjs/common';
 import { DatabaseService } from '../database/database.service.js';
 
 export interface CashRegister {
@@ -9,10 +9,15 @@ export interface CashRegister {
   initialAmount: number;
   currentAmount: number;
   isOpen: boolean;
+  closedAt?: number;
+  closedBy?: string;
+  countedCash?: number;
+  notes?: string;
 }
 
 export interface CashMovement {
   id: string;
+  registerId?: string;
   type: 'INGRESO' | 'GASTO';
   amount: number;
   reason: string;
@@ -33,6 +38,9 @@ export interface ClosedShiftReport {
   snapshot?: any;
 }
 
+const makeUniqueId = (prefix: string) =>
+  `${prefix}-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`;
+
 @Injectable()
 export class CashService {
   constructor(private readonly db: DatabaseService) {}
@@ -44,38 +52,54 @@ export class CashService {
   }
 
   async openRegister(initialAmount: number, openedBy: string): Promise<CashRegister> {
-    const registers = await this.db.getAll<CashRegister>('cashRegisters');
-    // Close any previous open registers just in case
-    const updated = registers.map(r => ({ ...r, isOpen: false }));
+    const existingOpen = await this.getCurrentRegister();
+    if (existingOpen) {
+      throw new ConflictException('Ya existe un turno de caja abierto. Cierra el turno actual antes de abrir uno nuevo.');
+    }
 
+    const baseAmount = Math.max(0, Number(initialAmount) || 0);
     const newRegister: CashRegister = {
-      id: Date.now().toString(),
+      id: makeUniqueId('reg'),
       name: 'Caja Principal (POS)',
-      openedBy: openedBy || 'Laura Gómez (Cajera)',
+      openedBy: openedBy || 'Cajero Sésamo',
       openedAt: Date.now(),
-      initialAmount: Number(initialAmount) || 0,
-      currentAmount: Number(initialAmount) || 0,
-      isOpen: true
+      initialAmount: baseAmount,
+      currentAmount: baseAmount,
+      isOpen: true,
     };
 
-    updated.push(newRegister);
-    await this.db.setAll('cashRegisters', updated);
-    // Reset movements for new shift
+    await this.db.addOne('cashRegisters', newRegister);
+    // Limpiar movimientos residuales al abrir un nuevo turno limpio
     await this.db.setAll('cashMovements', []);
     return newRegister;
   }
 
   async addMovement(type: 'INGRESO' | 'GASTO', amount: number, reason: string): Promise<CashMovement> {
-    const numericAmount = type === 'GASTO' ? -Math.abs(Number(amount)) : Math.abs(Number(amount));
+    const activeReg = await this.getCurrentRegister();
+    if (!activeReg) {
+      throw new BadRequestException('No hay una caja abierta para registrar movimientos.');
+    }
+
+    const absAmount = Math.abs(Number(amount) || 0);
+    if (absAmount <= 0) {
+      throw new BadRequestException('El monto del movimiento debe ser mayor a 0.');
+    }
+
+    const numericAmount = type === 'GASTO' ? -absAmount : absAmount;
     const newMovement: CashMovement = {
-      id: Date.now().toString(),
+      id: makeUniqueId('mov'),
+      registerId: activeReg.id,
       type,
       amount: numericAmount,
-      reason,
-      date: Date.now()
+      reason: String(reason || '').trim() || (type === 'GASTO' ? 'Gasto menor' : 'Ingreso extra'),
+      date: Date.now(),
     };
 
     await this.db.addOne('cashMovements', newMovement);
+    await this.db.updateOne<CashRegister>('cashRegisters', activeReg.id, (r) => ({
+      ...r,
+      currentAmount: (Number(r.currentAmount) || 0) + numericAmount,
+    }));
     return newMovement;
   }
 
@@ -83,33 +107,43 @@ export class CashService {
     return await this.db.getAll<CashMovement>('cashMovements');
   }
 
-  async closeRegister(finalCash: number, notes?: string, closedBy?: string, snapshot?: any): Promise<ClosedShiftReport | null> {
-    const registers = await this.db.getAll<CashRegister>('cashRegisters');
-    const activeIndex = registers.findIndex(r => r.isOpen);
+  async closeRegister(finalCash: number, notes?: string, closedBy?: string, snapshot?: any): Promise<ClosedShiftReport> {
+    const activeReg = await this.getCurrentRegister();
+    if (!activeReg) {
+      throw new BadRequestException('No hay un turno de caja abierto para cerrar.');
+    }
 
-    if (activeIndex === -1) return null;
+    const closedAt = Date.now();
+    const countedCash = Math.max(0, Number(finalCash) || 0);
+    const finalClosedBy = closedBy || activeReg.openedBy;
 
-    const activeReg = registers[activeIndex];
-    registers[activeIndex].isOpen = false;
-    await this.db.setAll('cashRegisters', registers);
+    await this.db.updateOne<CashRegister>('cashRegisters', activeReg.id, (r) => ({
+      ...r,
+      isOpen: false,
+      closedAt,
+      closedBy: finalClosedBy,
+      countedCash,
+      notes: notes || '',
+    }));
 
     const movements = await this.getMovements();
 
     const closedReport: ClosedShiftReport = {
-      id: Date.now().toString(),
+      id: makeUniqueId('z'),
       registerId: activeReg.id,
       openedBy: activeReg.openedBy,
       openedAt: activeReg.openedAt,
-      closedBy: closedBy || activeReg.openedBy,
-      closedAt: Date.now(),
+      closedBy: finalClosedBy,
+      closedAt,
       initialAmount: activeReg.initialAmount,
-      countedCash: Number(finalCash) || 0,
+      countedCash,
       notes: notes || '',
       movements,
       snapshot: snapshot || null,
     };
 
     await this.db.addOne('cashHistory', closedReport);
+    await this.db.setAll('cashMovements', []);
     return closedReport;
   }
 

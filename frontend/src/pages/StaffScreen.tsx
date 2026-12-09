@@ -530,8 +530,8 @@ export default function StaffScreen() {
     setFormDocId(emp.documentId || '');
     setFormRole(emp.role);
     setFormArea(emp.assignedArea || '');
-    setFormPin(emp.pin || '1234');
-    setFormPassword(emp.password || 'password123');
+    setFormPin('');
+    setFormPassword('');
     setFormHourlyRate(emp.hourlyRate || 8500);
     setFormIsActive(emp.isActive);
     setFormPermissions(
@@ -569,19 +569,20 @@ export default function StaffScreen() {
 
     try {
       if (editingEmployee) {
-        await mockApi.staff.update(editingEmployee.id, {
+        const updatePayload: Partial<StaffMember> = {
           name: formName.trim(),
           email: formEmail.trim(),
           phone: formPhone.trim(),
           documentId: formDocId.trim(),
           role: formRole,
           assignedArea: formArea.trim(),
-          pin: formPin.trim(),
-          password: formPassword.trim() || 'password123',
           hourlyRate: Number(formHourlyRate),
           isActive: formIsActive,
           permissions: formPermissions,
-        });
+        };
+        if (formPin.trim()) updatePayload.pin = formPin.trim();
+        if (formPassword.trim()) updatePayload.password = formPassword.trim();
+        await mockApi.staff.update(editingEmployee.id, updatePayload);
         setNotification({
           open: true,
           message: `Colaborador "${formName}" actualizado correctamente.`,
@@ -829,7 +830,13 @@ export default function StaffScreen() {
     const staff = staffList.find((s) => s.id === clockSelectedStaffId);
     if (!staff) return;
 
-    if (staff.pin && clockPinInput !== staff.pin) {
+    if (!clockPinInput.trim()) {
+      setClockPinError('Por favor ingresa tu PIN de 4 dígitos.');
+      return;
+    }
+
+    const isPinValid = await mockApi.staff.verifyPin(staff.id, clockPinInput.trim());
+    if (!isPinValid) {
       setClockPinError('PIN incorrecto. Verifica los 4 dígitos.');
       return;
     }
