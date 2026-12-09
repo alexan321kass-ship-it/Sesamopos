@@ -51,7 +51,7 @@ import {
 import { mockApi } from '../services/mockApi';
 import { DeliveryOrder, DeliveryStatus, Product, Customer, StaffMember } from '../types';
 import { useAuthStore } from '../store/authStore';
-import { parseDateOrTimestamp } from '../utils/timeUtils';
+import { parseDateOrTimestamp, getColombiaDateStr } from '../utils/timeUtils';
 
 // Status color and styling configuration
 const STATUS_CONFIG: Record<
@@ -150,7 +150,6 @@ export default function DeliveryScreen() {
     return staff.filter(
       (s) =>
         s.role === 'REPARTIDOR' ||
-        s.name.toLowerCase().includes('morales') ||
         s.name.toLowerCase().includes('domicilio') ||
         s.name.toLowerCase().includes('repartidor')
     );
@@ -158,11 +157,16 @@ export default function DeliveryScreen() {
 
   // KPIs
   const kpis = useMemo(() => {
+    const todayStr = getColombiaDateStr();
     const activeOrders = deliveries.filter(
       (d) => d.deliveryStatus === 'PENDIENTE' || d.deliveryStatus === 'EN_PREPARACION' || d.deliveryStatus === 'EN_CAMINO'
     );
     const inRouteOrders = deliveries.filter((d) => d.deliveryStatus === 'EN_CAMINO');
-    const deliveredToday = deliveries.filter((d) => d.deliveryStatus === 'ENTREGADO');
+    const deliveredToday = deliveries.filter(
+      (d) =>
+        d.deliveryStatus === 'ENTREGADO' &&
+        getColombiaDateStr(parseDateOrTimestamp(d.deliveredAt || d.createdAt)) === todayStr
+    );
     const totalSales = deliveredToday.reduce((sum, d) => sum + (d.total || 0), 0);
     const avgTicket = deliveredToday.length > 0 ? Math.round(totalSales / deliveredToday.length) : 0;
 
@@ -217,9 +221,9 @@ export default function DeliveryScreen() {
 
     deliveries.forEach((d) => {
       if ((d.deliveryStatus === 'EN_CAMINO' || d.deliveryStatus === 'ENTREGADO') && !d.isSettled) {
-        const riderId = d.deliveryRiderId || '9';
-        const riderName = d.deliveryRiderName || 'Kevin Morales';
-        const riderPhone = d.deliveryRiderPhone || '3145556677';
+        const riderId = d.deliveryRiderId || 'unassigned';
+        const riderName = d.deliveryRiderName || 'Sin repartidor asignado';
+        const riderPhone = d.deliveryRiderPhone || '—';
 
         if (!map[riderId]) {
           map[riderId] = {

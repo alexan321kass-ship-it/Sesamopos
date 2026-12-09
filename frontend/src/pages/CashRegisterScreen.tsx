@@ -93,7 +93,7 @@ export default function CashRegisterScreen() {
   // Dialog states
   const [openRegisterDialogOpen, setOpenRegisterDialogOpen] = useState(false);
   const [initialAmountInput, setInitialAmountInput] = useState<number>(200000);
-  const [cashierNameInput, setCashierNameInput] = useState<string>(user?.name || 'Laura Gómez (Cajera)');
+  const [cashierNameInput, setCashierNameInput] = useState<string>(user?.name || 'Cajero Sésamo');
 
   const [movementDialogOpen, setMovementDialogOpen] = useState(false);
   const [movementType, setMovementType] = useState<'INGRESO' | 'GASTO'>('GASTO');
@@ -165,19 +165,22 @@ export default function CashRegisterScreen() {
 
   useEffect(() => {
     loadData();
-    window.addEventListener('sesamo_order_updated', () => loadData());
-    window.addEventListener('sesamo_cash_updated', () => loadData());
-    window.addEventListener('sesamo_deliveries_updated', () => loadData());
-    window.addEventListener('sesamo_tables_updated', () => loadData());
-    window.addEventListener('sesamo_bill_requested', () => loadData());
-    window.addEventListener('sesamo_settings_updated', () => loadData());
+    const handleRefresh = () => loadData();
+    window.addEventListener('sesamo_order_updated', handleRefresh);
+    window.addEventListener('sesamo_orders_updated', handleRefresh);
+    window.addEventListener('sesamo_cash_updated', handleRefresh);
+    window.addEventListener('sesamo_deliveries_updated', handleRefresh);
+    window.addEventListener('sesamo_tables_updated', handleRefresh);
+    window.addEventListener('sesamo_bill_requested', handleRefresh);
+    window.addEventListener('sesamo_settings_updated', handleRefresh);
     return () => {
-      window.removeEventListener('sesamo_order_updated', () => loadData());
-      window.removeEventListener('sesamo_cash_updated', () => loadData());
-      window.removeEventListener('sesamo_deliveries_updated', () => loadData());
-      window.removeEventListener('sesamo_tables_updated', () => loadData());
-      window.removeEventListener('sesamo_bill_requested', () => loadData());
-      window.removeEventListener('sesamo_settings_updated', () => loadData());
+      window.removeEventListener('sesamo_order_updated', handleRefresh);
+      window.removeEventListener('sesamo_orders_updated', handleRefresh);
+      window.removeEventListener('sesamo_cash_updated', handleRefresh);
+      window.removeEventListener('sesamo_deliveries_updated', handleRefresh);
+      window.removeEventListener('sesamo_tables_updated', handleRefresh);
+      window.removeEventListener('sesamo_bill_requested', handleRefresh);
+      window.removeEventListener('sesamo_settings_updated', handleRefresh);
     };
   }, []);
 
@@ -279,8 +282,8 @@ export default function CashRegisterScreen() {
         manualIngresos,
         manualGastos,
         expectedCashInBox,
-        countedCash: countedCash || expectedCashInBox,
-        difference: difference || 0,
+        countedCash: (closeRegisterDialogOpen || isRegisterClosedReport) ? countedCash : expectedCashInBox,
+        difference: (closeRegisterDialogOpen || isRegisterClosedReport) ? difference : 0,
         cashSales,
         cardDigitalSales,
         totalTurnoSales,
@@ -453,6 +456,7 @@ export default function CashRegisterScreen() {
   }, [pendingAccounts]);
   const paidOrders = useMemo(() => {
     return orders.filter(o =>
+      o.status !== 'CANCELADO' &&
       isOrderPaid(o) && (
         o.registerId === currentRegister?.id ||
         (o.paidAt && parseDateOrTimestamp(o.paidAt) >= shiftStart) ||
@@ -497,7 +501,7 @@ export default function CashRegisterScreen() {
 
   const salonCardDigitalSales = useMemo(() => {
     return paidOrders.reduce((sum, o) => {
-      if (o.paymentMethod === 'TARJETA' || o.paymentMethod === 'TRANSFERENCIA') return sum + (o.total || 0);
+      if (o.paymentMethod === 'TARJETA' || o.paymentMethod === 'TRANSFERENCIA' || o.paymentMethod === 'DATAFONO') return sum + (o.total || 0);
       if (o.paymentMethod === 'MIXTO' && o.mixedPayments) {
         const digitalPart = o.mixedPayments.find(m => !m.method.toLowerCase().includes('efectivo'))?.amount || 0;
         return sum + digitalPart;

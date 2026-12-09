@@ -25,6 +25,8 @@ export class DatabaseService implements OnModuleInit {
 
   async onModuleInit() {
     try {
+      // Asegurar columnas aditivas nuevas en PostgreSQL antes de cualquier consulta
+      await this.ensureSchemaColumns();
       const userCount = await this.prisma.user.count();
       const productCount = await this.prisma.product.count();
       this.logger.log(`🐘 Conectado a PostgreSQL en sesamo DB (${userCount} usuarios, ${productCount} productos registrados).`);
@@ -33,13 +35,29 @@ export class DatabaseService implements OnModuleInit {
         await this.seedDefaultAdmin();
       }
       await this.upgradePlainTextPasswords();
-      // Normalizar todas las mesas existentes para que pertenezcan únicamente al 'Salón Principal'
-      await this.prisma.table.updateMany({
-        where: { location: { not: 'Salón Principal' } },
-        data: { location: 'Salón Principal' },
-      }).catch(() => {});
     } catch (err: any) {
       this.logger.warn(`⚠️ Error conectando a PostgreSQL en onModuleInit: ${err?.message}`);
+    }
+  }
+
+  private async ensureSchemaColumns() {
+    const statements = [
+      `ALTER TABLE "Order" ADD COLUMN IF NOT EXISTS "tip" DOUBLE PRECISION DEFAULT 0`,
+      `ALTER TABLE "Order" ADD COLUMN IF NOT EXISTS "cashReceived" DOUBLE PRECISION`,
+      `ALTER TABLE "Order" ADD COLUMN IF NOT EXISTS "changeGiven" DOUBLE PRECISION`,
+      `ALTER TABLE "Order" ADD COLUMN IF NOT EXISTS "mixedPayments" JSONB`,
+      `ALTER TABLE "Order" ADD COLUMN IF NOT EXISTS "customerDocument" TEXT`,
+      `ALTER TABLE "Delivery" ADD COLUMN IF NOT EXISTS "deliveryRiderId" TEXT`,
+      `ALTER TABLE "Delivery" ADD COLUMN IF NOT EXISTS "deliveryAddress" TEXT`,
+      `ALTER TABLE "Delivery" ADD COLUMN IF NOT EXISTS "deliveredAt" DOUBLE PRECISION`,
+      `ALTER TABLE "Delivery" ADD COLUMN IF NOT EXISTS "isSettled" BOOLEAN NOT NULL DEFAULT false`,
+      `ALTER TABLE "SystemSetting" ADD COLUMN IF NOT EXISTS "ticketPaperWidth" TEXT DEFAULT '58mm'`,
+      `ALTER TABLE "SystemSetting" ADD COLUMN IF NOT EXISTS "ticketShowLogo" BOOLEAN DEFAULT true`,
+    ];
+    for (const sql of statements) {
+      await this.prisma.$executeRawUnsafe(sql).catch((err) => {
+        this.logger.warn(`Schema column check skipped (${sql.slice(0, 48)}...): ${err?.message}`);
+      });
     }
   }
 
@@ -516,8 +534,14 @@ export class DatabaseService implements OnModuleInit {
         return (await this.prisma.cashMovement.findMany({ orderBy: { date: 'desc' } })) as unknown as T[];
       case 'cashHistory':
         return (await this.prisma.cashHistory.findMany({ orderBy: { closedAt: 'desc' } })) as unknown as T[];
-      case 'deliveries':
-        return (await this.prisma.delivery.findMany({ orderBy: { createdAt: 'desc' } })) as unknown as T[];
+      case 'deliveries': {
+        const list = await this.prisma.delivery.findMany({ orderBy: { createdAt: 'desc' } });
+        return list.map((d) => ({
+          ...d,
+          deliveryRiderName: d.riderName || undefined,
+          deliveryRiderPhone: d.riderPhone || undefined,
+        })) as unknown as T[];
+      }
       case 'inventory':
         return (await this.prisma.inventoryItem.findMany({ orderBy: { name: 'asc' } })) as unknown as T[];
       case 'suppliers':
@@ -697,8 +721,13 @@ export class DatabaseService implements OnModuleInit {
             subtotal: Number(item.subtotal) || 0,
             discount: Number(item.discount) || 0,
             tax: Number(item.tax) || 0,
+            tip: Number(item.tip) || 0,
             total: Number(item.total) || 0,
             paymentMethod: item.paymentMethod ?? null,
+            cashReceived: item.cashReceived !== undefined && item.cashReceived !== null ? Number(item.cashReceived) : null,
+            changeGiven: item.changeGiven !== undefined && item.changeGiven !== null ? Number(item.changeGiven) : null,
+            mixedPayments: item.mixedPayments ?? null,
+            customerDocument: item.customerDocument ? String(item.customerDocument) : null,
             paidAt: item.paidAt ? Number(item.paidAt) : null,
             paidBy: item.paidBy ? String(item.paidBy) : null,
             invoiceNumber: item.invoiceNumber ? String(item.invoiceNumber) : null,
@@ -749,10 +778,14 @@ export class DatabaseService implements OnModuleInit {
             cashGiven: item.cashGiven ? Number(item.cashGiven) : null,
             changeDue: item.changeDue ? Number(item.changeDue) : null,
             deliveryStatus: item.deliveryStatus || item.status || 'PENDIENTE',
+            deliveryRiderId: item.deliveryRiderId ? String(item.deliveryRiderId) : null,
             riderName: item.riderName || item.deliveryRiderName || null,
             riderPhone: item.riderPhone || item.deliveryRiderPhone || null,
+            deliveryAddress: item.deliveryAddress || item.customer?.address || null,
             dispatchTime: item.dispatchTime ? String(item.dispatchTime) : null,
             estimatedDeliveryTime: item.estimatedDeliveryTime ? String(item.estimatedDeliveryTime) : null,
+            deliveredAt: item.deliveredAt ? Number(item.deliveredAt) : null,
+            isSettled: Boolean(item.isSettled),
             notes: item.notes || item.deliveryNotes || null,
             createdAt: item.createdAt ? Number(item.createdAt) : Date.now(),
           },
@@ -988,8 +1021,14 @@ export class DatabaseService implements OnModuleInit {
             subtotal: updated.subtotal !== undefined ? Number(updated.subtotal) : undefined,
             discount: updated.discount !== undefined ? Number(updated.discount) : undefined,
             tax: updated.tax !== undefined ? Number(updated.tax) : undefined,
+            tip: updated.tip !== undefined ? Number(updated.tip) : undefined,
             total: updated.total !== undefined ? Number(updated.total) : undefined,
             paymentMethod: updated.paymentMethod,
+            cashReceived: updated.cashReceived !== undefined ? Number(updated.cashReceived) : undefined,
+            changeGiven: updated.changeGiven !== undefined ? Number(updated.changeGiven) : undefined,
+            mixedPayments: updated.mixedPayments !== undefined ? updated.mixedPayments : undefined,
+            customerName: updated.customerName !== undefined ? String(updated.customerName) : undefined,
+            customerDocument: updated.customerDocument !== undefined ? String(updated.customerDocument) : undefined,
             paidAt: updated.paidAt !== undefined ? Number(updated.paidAt) : undefined,
             paidBy: updated.paidBy !== undefined ? String(updated.paidBy) : undefined,
             invoiceNumber: updated.invoiceNumber !== undefined ? String(updated.invoiceNumber) : undefined,
@@ -1043,12 +1082,27 @@ export class DatabaseService implements OnModuleInit {
         if (updated.changeDue !== undefined) data.changeDue = updated.changeDue ? Number(updated.changeDue) : null;
         if (updated.deliveryStatus !== undefined || updated.status !== undefined) {
           data.deliveryStatus = updated.deliveryStatus || updated.status;
+          if (data.deliveryStatus === 'ENTREGADO' && !current.deliveredAt && !updated.deliveredAt) {
+            data.deliveredAt = Date.now();
+          }
+        }
+        if (updated.deliveryRiderId !== undefined) {
+          data.deliveryRiderId = updated.deliveryRiderId ? String(updated.deliveryRiderId) : null;
         }
         if (updated.riderName !== undefined || updated.deliveryRiderName !== undefined) {
           data.riderName = updated.riderName || updated.deliveryRiderName;
         }
         if (updated.riderPhone !== undefined || updated.deliveryRiderPhone !== undefined) {
           data.riderPhone = updated.riderPhone || updated.deliveryRiderPhone;
+        }
+        if (updated.deliveryAddress !== undefined) {
+          data.deliveryAddress = updated.deliveryAddress;
+        }
+        if (updated.deliveredAt !== undefined) {
+          data.deliveredAt = updated.deliveredAt ? Number(updated.deliveredAt) : null;
+        }
+        if (updated.isSettled !== undefined) {
+          data.isSettled = Boolean(updated.isSettled);
         }
         if (updated.dispatchTime !== undefined) data.dispatchTime = updated.dispatchTime;
         if (updated.estimatedDeliveryTime !== undefined) data.estimatedDeliveryTime = String(updated.estimatedDeliveryTime);
@@ -1437,6 +1491,8 @@ export class DatabaseService implements OnModuleInit {
           phone: record.phone ?? '',
           ticketFooter: record.ticketFooter ?? '',
           autoPrintReceipt: record.autoPrintReceipt ?? true,
+          ticketPaperWidth: record.ticketPaperWidth || '58mm',
+          ticketShowLogo: record.ticketShowLogo ?? true,
           logoUrl: record.logoUrl || '',
         };
       }
@@ -1485,6 +1541,8 @@ export class DatabaseService implements OnModuleInit {
       phone: updates.phone !== undefined ? String(updates.phone) : '',
       ticketFooter: updates.ticketFooter !== undefined ? String(updates.ticketFooter) : '',
       autoPrintReceipt: Boolean(updates.autoPrintReceipt),
+      ticketPaperWidth: updates.ticketPaperWidth === '80mm' ? '80mm' : '58mm',
+      ticketShowLogo: updates.ticketShowLogo !== undefined ? Boolean(updates.ticketShowLogo) : true,
       logoUrl: updates.logoUrl || '',
       updatedAt: Date.now(),
     };

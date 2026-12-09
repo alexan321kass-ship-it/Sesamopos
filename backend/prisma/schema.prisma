@@ -94,15 +94,20 @@ model Order {
   status        String      @default("CREADO")
   type          String?     @default("MESA")
   items         Json?
-  subtotal      Float?      @default(0)
-  discount      Float?      @default(0)
-  tax           Float?      @default(0)
-  total         Float       @default(0)
-  paymentMethod String?
-  paidAt        Float?
-  paidBy        String?
-  invoiceNumber String?
-  registerId    String?
+  subtotal         Float?      @default(0)
+  discount         Float?      @default(0)
+  tax              Float?      @default(0)
+  tip              Float?      @default(0)
+  total            Float       @default(0)
+  paymentMethod    String?
+  cashReceived     Float?
+  changeGiven      Float?
+  mixedPayments    Json?
+  customerDocument String?
+  paidAt           Float?
+  paidBy           String?
+  invoiceNumber    String?
+  registerId       String?
   userId        String?
   user          User?       @relation(fields: [userId], references: [id])
   orderItems    OrderItem[]
@@ -167,10 +172,14 @@ model Delivery {
   cashGiven             Float?
   changeDue             Float?
   deliveryStatus        String  @default("PENDIENTE")
+  deliveryRiderId       String?
   riderName             String?
   riderPhone            String?
+  deliveryAddress       String?
   dispatchTime          String?
   estimatedDeliveryTime String?
+  deliveredAt           Float?
+  isSettled             Boolean @default(false)
   notes                 String?
   createdAt             Float?
 }
@@ -279,6 +288,8 @@ model SystemSetting {
   phone                String   @default("")
   ticketFooter         String   @default("")
   autoPrintReceipt     Boolean  @default(false)
+  ticketPaperWidth     String?  @default("58mm")
+  ticketShowLogo       Boolean? @default(true)
   logoUrl              String?  @default("")
   updatedAt            Float?
 }

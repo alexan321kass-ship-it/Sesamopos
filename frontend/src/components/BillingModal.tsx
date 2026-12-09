@@ -301,7 +301,7 @@ export default function BillingModal({ open, onClose, order, table, onPaymentSuc
         items: normalizedItems,
         registerId: activeReg.id,
         paidAt: Date.now(),
-        paidBy: user?.name || 'Laura Gómez (Cajera)',
+        paidBy: user?.name || 'Cajero Sésamo',
         customerName: isCustomCustomer ? customerName : 'Consumidor Final',
         customerDocument: isCustomCustomer ? customerDocument : '222222222222',
         subtotal,

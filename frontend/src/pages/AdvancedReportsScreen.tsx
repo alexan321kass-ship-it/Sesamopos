@@ -58,7 +58,7 @@ import {
   Bar,
 } from 'recharts';
 import { mockApi } from '../services/mockApi';
-import { Product, StaffMember, Order, Category } from '../types';
+import { Product, StaffMember, Order, Category, DeliveryOrder } from '../types';
 import { useAuthStore } from '../store/authStore';
 import { Navigate } from 'react-router-dom';
 import {
@@ -87,6 +87,7 @@ export default function AdvancedReportsScreen() {
 
   // Database Entities
   const [orders, setOrders] = useState<Order[]>([]);
+  const [deliveries, setDeliveries] = useState<DeliveryOrder[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [staff, setStaff] = useState<StaffMember[]>([]);
@@ -99,10 +100,11 @@ export default function AdvancedReportsScreen() {
   const loadReportData = useCallback(async (showSpinner = false) => {
     if (showSpinner) setLoading(true);
     try {
-      const [prodData, staffData, ordersData, cashHistoryData, currentCashReg, catData] = await Promise.all([
+      const [prodData, staffData, ordersData, deliveriesData, cashHistoryData, currentCashReg, catData] = await Promise.all([
         mockApi.products.getAll(),
         mockApi.staff.getAll(),
         mockApi.orders.getAll(),
+        mockApi.deliveries.getAll(),
         mockApi.cash.getHistory(),
         mockApi.cash.getCurrentRegister(),
         mockApi.categories.getAll(),
@@ -112,6 +114,7 @@ export default function AdvancedReportsScreen() {
       setCategories(catData || []);
       setStaff(staffData || []);
       setOrders(ordersData || []);
+      setDeliveries(deliveriesData || []);
       setCashHistory(cashHistoryData || []);
       setActiveCashRegister(currentCashReg || null);
       setDbConnected(true);
@@ -135,6 +138,8 @@ export default function AdvancedReportsScreen() {
     // Listen to all sales and shift events across POS, tables, and cashier
     window.addEventListener('sesamo_order_created', handleRealtimeUpdate);
     window.addEventListener('sesamo_order_updated', handleRealtimeUpdate);
+    window.addEventListener('sesamo_orders_updated', handleRealtimeUpdate);
+    window.addEventListener('sesamo_deliveries_updated', handleRealtimeUpdate);
     window.addEventListener('sesamo_cash_updated', handleRealtimeUpdate);
     window.addEventListener('sesamo_staff_updated', handleRealtimeUpdate);
     window.addEventListener('sesamo_catalog_updated', handleRealtimeUpdate);
@@ -143,6 +148,8 @@ export default function AdvancedReportsScreen() {
     return () => {
       window.removeEventListener('sesamo_order_created', handleRealtimeUpdate);
       window.removeEventListener('sesamo_order_updated', handleRealtimeUpdate);
+      window.removeEventListener('sesamo_orders_updated', handleRealtimeUpdate);
+      window.removeEventListener('sesamo_deliveries_updated', handleRealtimeUpdate);
       window.removeEventListener('sesamo_cash_updated', handleRealtimeUpdate);
       window.removeEventListener('sesamo_staff_updated', handleRealtimeUpdate);
       window.removeEventListener('sesamo_catalog_updated', handleRealtimeUpdate);
@@ -199,18 +206,50 @@ export default function AdvancedReportsScreen() {
     return map;
   }, [products, categoryMap]);
 
-  // Filter orders by selected date range and valid status
+  // Filter paid salon orders + completed deliveries by selected date range
   const filteredOrders = useMemo(() => {
     const startTs = new Date(`${startDate}T00:00:00`).getTime();
     const endTs = new Date(`${endDate}T23:59:59.999`).getTime();
 
-    return orders.filter((o) => {
-      const orderTime = parseDateOrTimestamp(o.createdAt || o.paidAt || o.id);
-      const inDate = orderTime >= startTs && orderTime <= endTs;
-      const isValid = o.status !== 'CANCELADO';
-      return inDate && isValid;
+    const paidSalon = orders.filter((o) => {
+      if (o.status === 'CANCELADO') return false;
+      const isPaid = o.status === 'PAGADO' || Boolean(o.paidAt) || Boolean(o.paymentMethod) || Boolean(o.invoiceNumber);
+      if (!isPaid) return false;
+      const orderTime = parseDateOrTimestamp(o.paidAt || o.createdAt || o.id);
+      return orderTime >= startTs && orderTime <= endTs;
     });
-  }, [orders, startDate, endDate]);
+
+    const completedDeliveriesAsOrders: Order[] = deliveries
+      .filter((d) => {
+        if (d.status === 'CANCELADO' || d.deliveryStatus === 'CANCELADO') return false;
+        const isCompleted = d.deliveryStatus === 'ENTREGADO' || d.status === 'ENTREGADO' || d.status === 'PAGADO';
+        if (!isCompleted) return false;
+        const delivTime = parseDateOrTimestamp(d.deliveredAt || d.createdAt || d.id);
+        return delivTime >= startTs && delivTime <= endTs;
+      })
+      .map((d) => ({
+        id: `deliv-${d.id}`,
+        orderNumber: d.orderNumber || `DOM-${String(d.id).slice(-4)}`,
+        tableId: 'DOMICILIO',
+        tableName: 'Domicilio',
+        waiterId: d.deliveryRiderId,
+        waiterName: d.deliveryRiderName || 'Domiciliario',
+        customerName: d.customer?.name || 'Cliente Domicilio',
+        items: Array.isArray(d.items) ? d.items : [],
+        subtotal: d.subtotal || d.total || 0,
+        discount: d.discount || 0,
+        tax: d.tax || 0,
+        tip: 0,
+        total: d.total || 0,
+        status: 'PAGADO' as const,
+        type: 'DOMICILIO' as const,
+        paymentMethod: (d.paymentMethod as any) || 'EFECTIVO',
+        createdAt: parseDateOrTimestamp(d.deliveredAt || d.createdAt || d.id),
+        paidAt: parseDateOrTimestamp(d.deliveredAt || d.createdAt || d.id),
+      }));
+
+    return [...paidSalon, ...completedDeliveriesAsOrders];
+  }, [orders, deliveries, startDate, endDate]);
 
   // Dynamic Sales Trend based strictly on real database orders
   const salesTrendData = useMemo(() => {

@@ -57,6 +57,7 @@ import {
 import { useAuthStore } from '../store/authStore';
 import { Navigate } from 'react-router-dom';
 import { parseDateOrTimestamp, getColombiaHour } from '../utils/timeUtils';
+import { convertRecipeQtyToInventoryUnit } from '../utils/productUtils';
 
 export default function Dashboard() {
   const navigate = useNavigate();
@@ -79,6 +80,7 @@ export default function Dashboard() {
   const [products, setProducts] = useState<Product[]>([]);
   const [recipes, setRecipes] = useState<Recipe[]>([]);
   const [cashRegister, setCashRegister] = useState<CashRegister | null>(null);
+  const [cashMovements, setCashMovements] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
 
   // Tab for active operations command center
@@ -86,7 +88,7 @@ export default function Dashboard() {
 
   const loadData = async () => {
     try {
-      const [ordList, tblList, invList, delList, resList, stfList, prdList, recList, cashData] = await Promise.all([
+      const [ordList, tblList, invList, delList, resList, stfList, prdList, recList, cashData, movsList] = await Promise.all([
         mockApi.orders.getAll(),
         mockApi.tables.getAll(),
         mockApi.inventory.getAll(),
@@ -96,6 +98,7 @@ export default function Dashboard() {
         mockApi.products.getAll(),
         mockApi.recipes.getAll(),
         mockApi.cash.getCurrentRegister().catch(() => undefined),
+        mockApi.cash.getMovements().catch(() => []),
       ]);
 
       setOrders(ordList || []);
@@ -107,6 +110,7 @@ export default function Dashboard() {
       setProducts(prdList || []);
       setRecipes(recList || []);
       setCashRegister(cashData || null);
+      setCashMovements(movsList || []);
     } catch (err) {
       console.error('Error cargando datos del dashboard:', err);
     } finally {
@@ -299,15 +303,17 @@ export default function Dashboard() {
 
     // Solo órdenes efectivamente PAGADAS durante el turno activo (o del día de hoy si la caja está cerrada)
     const paidSalonOrders = orders.filter((o) => {
-      if (o.status !== 'PAGADO' && !o.paidAt) return false;
+      if (o.status === 'CANCELADO') return false;
+      const isPaid = o.status === 'PAGADO' || Boolean(o.paidAt) || Boolean(o.paymentMethod) || Boolean(o.invoiceNumber);
+      if (!isPaid) return false;
       if (isShiftActive) {
         return (
           o.registerId === cashRegister?.id ||
-          (o.paidAt && o.paidAt >= shiftStart) ||
-          (!o.paidAt && o.createdAt >= shiftStart)
+          (o.paidAt && parseDateOrTimestamp(o.paidAt) >= shiftStart) ||
+          (!o.paidAt && parseDateOrTimestamp(o.createdAt) >= shiftStart)
         );
       }
-      const orderDate = new Date(o.paidAt || o.createdAt);
+      const orderDate = new Date(parseDateOrTimestamp(o.paidAt || o.createdAt));
       const today = new Date();
       return orderDate.toDateString() === today.toDateString();
     });
@@ -318,11 +324,11 @@ export default function Dashboard() {
       if (!isDeliveredOrPaid) return false;
       if (isShiftActive) {
         return (
-          (d.deliveredAt && d.deliveredAt >= shiftStart) ||
-          (!d.deliveredAt && d.createdAt >= shiftStart)
+          (d.deliveredAt && parseDateOrTimestamp(d.deliveredAt) >= shiftStart) ||
+          (!d.deliveredAt && parseDateOrTimestamp(d.createdAt) >= shiftStart)
         );
       }
-      const delivDate = new Date(d.deliveredAt || d.createdAt);
+      const delivDate = new Date(parseDateOrTimestamp(d.deliveredAt || d.createdAt));
       const today = new Date();
       return delivDate.toDateString() === today.toDateString();
     });
@@ -353,7 +359,13 @@ export default function Dashboard() {
       return sum;
     }, 0);
     const totalCashSales = cashSalonSales + cashDeliverySales;
-    const expectedCashInDrawer = initialFloat + totalCashSales;
+    const manualIngresos = isShiftActive
+      ? cashMovements.filter((m) => (m.amount || 0) > 0).reduce((sum, m) => sum + (m.amount || 0), 0)
+      : 0;
+    const manualGastos = isShiftActive
+      ? cashMovements.filter((m) => (m.amount || 0) < 0).reduce((sum, m) => sum + Math.abs(m.amount || 0), 0)
+      : 0;
+    const expectedCashInDrawer = initialFloat + totalCashSales + manualIngresos - manualGastos;
 
     // Daily Sales Goal (e.g. $3,500,000 COP)
     const dailyGoal = 3500000;
@@ -369,7 +381,8 @@ export default function Dashboard() {
         rec.ingredients.forEach((ing) => {
           const invItem = inventory.find((i) => i.id === ing.inventoryItemId);
           const unitCost = invItem?.unitCost || 0;
-          cost += (ing.quantity || 0) * unitCost;
+          const convertedQty = convertRecipeQtyToInventoryUnit(ing.quantity || 0, ing.unit, invItem?.unit);
+          cost += convertedQty * unitCost;
         });
       }
       recipeMap.set(rec.productId, cost);
@@ -441,7 +454,7 @@ export default function Dashboard() {
       criticalStockList: criticalStock,
       delayedOrdersCount: delayedOrders.length,
     };
-  }, [orders, deliveries, tables, inventory, reservations, staff, tableMetrics, recipes, cashRegister]);
+  }, [orders, deliveries, tables, inventory, reservations, staff, tableMetrics, recipes, cashRegister, cashMovements]);
 
   // Hourly sales distribution dynamically computed according to actual sales hours & shift timing
   const hourlySalesData = useMemo(() => {

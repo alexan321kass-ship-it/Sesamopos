@@ -60,17 +60,14 @@ import { subscribeRealtimeEvents } from '../services/eventBus';
 import BillingModal from '../components/BillingModal';
 import { parseDateOrTimestamp } from '../utils/timeUtils';
 
-const AVAILABLE_WAITERS = [
-  { id: '2', name: 'Carlos Ruiz', color: '#0284c7' },
-  { id: '7', name: 'Andrés Ramírez', color: '#ea580c' },
-  { id: '8', name: 'Sofía López', color: '#9333ea' }
-];
+const WAITER_COLORS = ['#0284c7', '#ea580c', '#9333ea', '#0d9488', '#4f46e5', '#db2777'];
 
 export default function TablesScreen() {
   const { user } = useAuthStore();
   const isAdmin = user?.role === 'ADMINISTRADOR';
   const [tables, setTables] = useState<Table[]>([]);
   const [orders, setOrders] = useState<Order[]>([]);
+  const [availableWaiters, setAvailableWaiters] = useState<{ id: string; name: string; color: string }[]>([]);
   
   // Filters
   const [selectedStatus, setSelectedStatus] = useState<string>('ALL');
@@ -113,16 +110,28 @@ export default function TablesScreen() {
 
   const loadData = async () => {
     try {
-      const [tablesData, ordersData] = await Promise.all([
+      const [tablesData, ordersData, staffData] = await Promise.all([
         mockApi.tables.getAll(),
-        mockApi.orders.getAll()
+        mockApi.orders.getAll(),
+        mockApi.staff.getAll().catch(() => [])
       ]);
       const normalizedTables = (tablesData || []).map(t => ({
         ...t,
-        location: 'Salón Principal'
+        location: t.location && t.location.trim() ? t.location : 'Salón Principal'
       }));
       setTables(normalizedTables);
       setOrders(ordersData || []);
+
+      const activeStaff = (staffData || []).filter((s: any) => s.isActive !== false);
+      const waitersOnly = activeStaff.filter((s: any) => s.role === 'MESERO');
+      const waiterPool = waitersOnly.length > 0 ? waitersOnly : activeStaff.filter((s: any) => ['MESERO', 'CAJERO', 'GERENTE', 'ADMINISTRADOR'].includes(s.role));
+      setAvailableWaiters(
+        waiterPool.map((s: any, idx: number) => ({
+          id: String(s.id),
+          name: s.name,
+          color: WAITER_COLORS[idx % WAITER_COLORS.length],
+        }))
+      );
 
       // If drawer is open, keep selectedTable fresh
       if (selectedTable) {
@@ -568,7 +577,7 @@ export default function TablesScreen() {
     setIsSubmitting(true);
     setFormError(null);
     try {
-      const waiterObj = AVAILABLE_WAITERS.find(w => w.id === tableForm.currentWaiterId);
+      const waiterObj = availableWaiters.find(w => w.id === tableForm.currentWaiterId);
       const waiterName = waiterObj ? waiterObj.name : tableForm.currentWaiterName || '';
 
       if (tableModalMode === 'create') {
@@ -881,7 +890,7 @@ export default function TablesScreen() {
                   sx={{ borderRadius: '12px', bgcolor: '#f8fafc' }}
                 >
                   <MenuItem value="ALL">Todos los Meseros</MenuItem>
-                  {AVAILABLE_WAITERS.map(w => (
+                  {availableWaiters.map(w => (
                     <MenuItem key={w.id} value={w.name}>{w.name}</MenuItem>
                   ))}
                 </Select>
@@ -1394,12 +1403,12 @@ export default function TablesScreen() {
                     <Select
                       value={selectedTable.currentWaiterId || '2'}
                       onChange={(e) => {
-                        const waiter = AVAILABLE_WAITERS.find(w => w.id === e.target.value);
+                        const waiter = availableWaiters.find(w => w.id === e.target.value);
                         if (waiter) handleAssignWaiter(selectedTable.id, waiter.id, waiter.name);
                       }}
                       sx={{ borderRadius: '10px', fontSize: '0.8rem', bgcolor: '#fff' }}
                     >
-                      {AVAILABLE_WAITERS.map(w => (
+                      {availableWaiters.map(w => (
                         <MenuItem key={w.id} value={w.id} sx={{ fontSize: '0.8rem' }}>{w.name}</MenuItem>
                       ))}
                     </Select>
@@ -1951,7 +1960,7 @@ export default function TablesScreen() {
                 label="Mesero Asignado"
                 onChange={(e) => {
                   const selectedId = e.target.value;
-                  const found = AVAILABLE_WAITERS.find(w => w.id === selectedId);
+                  const found = availableWaiters.find(w => w.id === selectedId);
                   setTableForm(prev => ({
                     ...prev,
                     currentWaiterId: selectedId,
@@ -1961,7 +1970,7 @@ export default function TablesScreen() {
                 sx={{ borderRadius: '12px' }}
               >
                 <MenuItem value=""><em>Sin asignar (Automático)</em></MenuItem>
-                {AVAILABLE_WAITERS.map(w => (
+                {availableWaiters.map(w => (
                   <MenuItem key={w.id} value={w.id}>{w.name}</MenuItem>
                 ))}
               </Select>
