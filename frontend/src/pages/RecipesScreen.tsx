@@ -72,7 +72,7 @@ import {
 import { mockApi } from '../services/mockApi';
 import { Recipe, RecipeIngredient, Product, InventoryItem, Category } from '../types';
 import { useAuthStore } from '../store/authStore';
-import { isStoreProduct } from '../utils/productUtils';
+import { isStoreProduct, getDismissedRecipeProductIds, dismissRecipeForProduct, restoreRecipeForProduct } from '../utils/productUtils';
 
 // Common Culinary Measurement Units
 const CULINARY_UNITS: { value: string; label: string; group: string }[] = [
@@ -246,15 +246,18 @@ export default function RecipesScreen() {
     return (products || []).filter(p => p && isStoreProd(p));
   }, [products, isStoreProd]);
 
-  // Compute products from catalog that do NOT yet have an associated recipe or whose recipe is PENDIENTE (excluding Tienda products)
+  const [dismissedVersion, setDismissedVersion] = useState(0);
+
+  // Compute products from catalog that do NOT yet have an associated recipe or whose recipe is PENDIENTE (excluding Tienda and dismissed products)
   const pendingProducts = useMemo(() => {
+    const dismissedIds = getDismissedRecipeProductIds();
     const configuredProductIds = new Set(
       recipes
         .filter(r => r.ingredients && Array.isArray(r.ingredients) && r.ingredients.length > 0 && (r as any).difficulty !== 'PENDIENTE')
         .map(r => String(r.productId))
     );
-    return products.filter(p => p && !isStoreProd(p) && !configuredProductIds.has(String(p.id)));
-  }, [products, recipes, isStoreProd]);
+    return products.filter(p => p && !isStoreProd(p) && !dismissedIds.has(String(p.id)) && !configuredProductIds.has(String(p.id)));
+  }, [products, recipes, isStoreProd, dismissedVersion]);
 
   const handleConfigurePendingProduct = useCallback((product: Product) => {
     setIsNewProductMode(false);
@@ -662,6 +665,10 @@ export default function RecipesScreen() {
       };
 
       await mockApi.recipes.save(recipeToSave);
+      if (recipeToSave.productId) {
+        restoreRecipeForProduct(String(recipeToSave.productId));
+        setDismissedVersion(v => v + 1);
+      }
       setIsEditModalOpen(false);
       setEditingRecipe(null);
 
@@ -793,7 +800,7 @@ export default function RecipesScreen() {
     }
   };
 
-  // Delete Recipe
+  // Delete Recipe (también elimina el registro de "Platillos Sin Receta" para que no quede pendiente)
   const handleDeleteRecipe = async (recipe: Recipe) => {
     try {
       if (recipe.id) {
@@ -802,8 +809,12 @@ export default function RecipesScreen() {
       if (recipe.productId && recipe.productId !== recipe.id) {
         await mockApi.recipes.delete(recipe.productId);
       }
+      if (recipe.productId) {
+        dismissRecipeForProduct(String(recipe.productId));
+        setDismissedVersion(v => v + 1);
+      }
       setDeleteConfirmRecipe(null);
-      setSnackbar({ open: true, message: 'Ficha técnica eliminada con éxito.', severity: 'info' });
+      setSnackbar({ open: true, message: 'Ficha técnica eliminada y retirada de platillos sin receta.', severity: 'info' });
       await loadData(false);
     } catch (err) {
       console.error(err);
@@ -2166,24 +2177,44 @@ export default function RecipesScreen() {
                     </Box>
 
                     {canManageRecipes && (
-                      <Button
-                        variant="contained"
-                        fullWidth
-                        startIcon={<AddIcon />}
-                        onClick={() => handleConfigurePendingProduct(prod)}
-                        sx={{
-                          borderRadius: '12px',
-                          fontWeight: 900,
-                          textTransform: 'none',
-                          bgcolor: '#65a30d',
-                          color: '#ffffff',
-                          py: 1,
-                          boxShadow: '0 4px 12px rgba(101, 163, 13, 0.3)',
-                          '&:hover': { bgcolor: '#4d7c0f' }
-                        }}
-                      >
-                        Configurar Escandallo Ahora
-                      </Button>
+                      <Stack direction="row" spacing={1}>
+                        <Button
+                          variant="contained"
+                          fullWidth
+                          startIcon={<AddIcon />}
+                          onClick={() => handleConfigurePendingProduct(prod)}
+                          sx={{
+                            borderRadius: '12px',
+                            fontWeight: 900,
+                            textTransform: 'none',
+                            bgcolor: '#65a30d',
+                            color: '#ffffff',
+                            py: 1,
+                            boxShadow: '0 4px 12px rgba(101, 163, 13, 0.3)',
+                            '&:hover': { bgcolor: '#4d7c0f' }
+                          }}
+                        >
+                          Configurar Escandallo
+                        </Button>
+                        <Tooltip title="Quitar de platillos sin receta">
+                          <IconButton
+                            color="error"
+                            onClick={() => {
+                              dismissRecipeForProduct(String(prod.id));
+                              setDismissedVersion(v => v + 1);
+                              setSnackbar({ open: true, message: `"${prod.name}" quitado de platillos sin receta.`, severity: 'info' });
+                            }}
+                            sx={{
+                              borderRadius: '12px',
+                              border: '1px solid #fecaca',
+                              bgcolor: '#fff5f5',
+                              '&:hover': { bgcolor: '#fee2e2' },
+                            }}
+                          >
+                            <DeleteIcon fontSize="small" />
+                          </IconButton>
+                        </Tooltip>
+                      </Stack>
                     )}
                   </Card>
                 </Grid>
@@ -2919,7 +2950,7 @@ export default function RecipesScreen() {
         <DialogTitle sx={{ fontWeight: 900 }}>¿Eliminar ficha técnica?</DialogTitle>
         <DialogContent>
           <Typography variant="body2" color="text.secondary">
-            ¿Estás seguro de que deseas eliminar el escandallo de "{deleteConfirmRecipe?.productName}"? Esto no eliminará el platillo de tu carta ni los insumos del almacén.
+            ¿Estás seguro de que deseas eliminar el escandallo de "{deleteConfirmRecipe?.productName}"? También se eliminará del registro de platillos sin receta (el plato seguirá disponible en tu carta y tus insumos intactos).
           </Typography>
         </DialogContent>
         <DialogActions sx={{ p: 2 }}>

@@ -72,7 +72,7 @@ import { mockApi } from '../services/mockApi';
 import { InventoryItem } from '../types';
 import { SESAMO_LOGO_DATA_URL } from '../assets/logoBase64';
 import { useBarcodeScanner } from '../utils/useBarcodeScanner';
-import { isStoreProduct } from '../utils/productUtils';
+import { isStoreProduct, getDismissedRecipeProductIds } from '../utils/productUtils';
 
 const drawerWidth = 260;
 
@@ -248,9 +248,11 @@ export default function MainLayout() {
               .filter(r => r.ingredients && Array.isArray(r.ingredients) && r.ingredients.length > 0 && (r as any).difficulty !== 'PENDIENTE')
               .map(r => String(r.productId))
           );
-          // Los productos de Tienda no requieren receta
+          // Los productos de Tienda y los que tuvieron su ficha eliminada/omitida no requieren receta
+          const dismissedIds = getDismissedRecipeProductIds();
           const pending = (prods || []).filter(p => {
             if (!p || p.isActive === false) return false;
+            if (dismissedIds.has(String(p.id))) return false;
             const catName = catMap.get(String(p.categoryId)) || '';
             if (isStoreProduct(p, catName)) return false;
             return !configuredProductIds.has(String(p.id));

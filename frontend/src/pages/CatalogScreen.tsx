@@ -67,7 +67,7 @@ import { Product, Category, ModifierGroup, Recipe } from '../types';
 import { subscribeRealtimeEvents } from '../services/eventBus';
 import { useAuthStore } from '../store/authStore';
 import { optimizeImageFile } from '../utils/imageOptimizer';
-import { isStoreProduct } from '../utils/productUtils';
+import { isStoreProduct, getDismissedRecipeProductIds } from '../utils/productUtils';
 
 const QUICK_TAG_SUGGESTIONS = [
   '⭐ Favorito',
@@ -1432,6 +1432,9 @@ export default function CatalogScreen() {
                                 </Tooltip>
                               );
                             }
+                            if (getDismissedRecipeProductIds().has(String(product.id))) {
+                              return null;
+                            }
                             const hasRecipe = recipes.some(r => String(r.productId) === String(product.id) && Array.isArray(r.ingredients) && r.ingredients.length > 0 && (r as any).difficulty !== 'PENDIENTE');
                             return hasRecipe ? (
                               <Tooltip title="Ficha técnica de receta configurada. Clic para ver en Recetas">
@@ -1632,6 +1635,9 @@ export default function CatalogScreen() {
                                   />
                                 </Tooltip>
                               );
+                            }
+                            if (getDismissedRecipeProductIds().has(String(product.id))) {
+                              return null;
                             }
                             const hasRecipe = recipes.some(r => String(r.productId) === String(product.id) && Array.isArray(r.ingredients) && r.ingredients.length > 0 && (r as any).difficulty !== 'PENDIENTE');
                             return hasRecipe ? (

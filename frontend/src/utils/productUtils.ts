@@ -48,3 +48,37 @@ export const isRestaurantProduct = (product?: ProductLike | null): boolean => {
 export const getProductSaleType = (product?: ProductLike | null): ProductSaleType => {
   return isStoreProduct(product) ? 'TIENDA' : 'RESTAURANTE';
 };
+
+const DISMISSED_RECIPE_PRODUCTS_KEY = 'sesamo_dismissed_recipe_products';
+
+export const getDismissedRecipeProductIds = (): Set<string> => {
+  try {
+    const raw = localStorage.getItem(DISMISSED_RECIPE_PRODUCTS_KEY);
+    if (!raw) return new Set();
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? new Set(parsed.map(String)) : new Set();
+  } catch {
+    return new Set();
+  }
+};
+
+export const dismissRecipeForProduct = (productId: string) => {
+  if (!productId) return;
+  try {
+    const set = getDismissedRecipeProductIds();
+    set.add(String(productId));
+    localStorage.setItem(DISMISSED_RECIPE_PRODUCTS_KEY, JSON.stringify(Array.from(set)));
+    window.dispatchEvent(new CustomEvent('sesamo_recipes_updated'));
+  } catch {}
+};
+
+export const restoreRecipeForProduct = (productId: string) => {
+  if (!productId) return;
+  try {
+    const set = getDismissedRecipeProductIds();
+    if (set.delete(String(productId))) {
+      localStorage.setItem(DISMISSED_RECIPE_PRODUCTS_KEY, JSON.stringify(Array.from(set)));
+      window.dispatchEvent(new CustomEvent('sesamo_recipes_updated'));
+    }
+  } catch {}
+};
