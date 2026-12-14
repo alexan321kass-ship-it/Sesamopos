@@ -148,9 +148,7 @@ export default function CatalogScreen() {
         loadData();
       }
     });
-    window.addEventListener('sesamo_catalog_updated', loadData);
     return () => {
-      window.removeEventListener('sesamo_catalog_updated', loadData);
       unsubscribe();
     };
   }, []);

@@ -58,31 +58,18 @@ export default function Login() {
     }
   }, [isAuthenticated, user, navigate]);
 
-  const checkIsAdminEmail = (val: string) => {
-    const clean = (val || '').toLowerCase().trim();
-    if (!clean) return false;
-    return clean === 'admin@sesamo.com' || clean.includes('admin') || clean.includes('gerente');
-  };
-
-  const isAdmin = checkIsAdminEmail(email);
+  const isDefaultAdminEmail = (email || '').toLowerCase().trim() === 'admin@sesamo.com';
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
 
     const cleanEmail = email.toLowerCase().trim();
-    const isKnownAdmin = checkIsAdminEmail(cleanEmail);
-
-    if (!isKnownAdmin && cleanEmail && (!pin || pin.trim().length < 4)) {
-      setError('Debes ingresar tu código privado (PIN de 4 dígitos) para registrar el inicio de tu turno.');
-      return;
-    }
-
     setLoading(true);
     
     try {
-      // El admin nunca requiere PIN para iniciar sesión
-      const loggedUser = await mockApi.auth.login(cleanEmail, password, isKnownAdmin ? '' : pin.trim());
+      // El backend determina según el rol real (ADMINISTRADOR/GERENTE) si requiere PIN de turno
+      const loggedUser = await mockApi.auth.login(cleanEmail, password, pin.trim());
       login(loggedUser);
       navigate(getRolePath(loggedUser.role));
     } catch (err: any) {
@@ -209,7 +196,7 @@ export default function Login() {
             )}
 
             {/* Acceso de Administrador: 100% libre de PIN */}
-            {email.trim() && isAdmin && (
+            {email.trim() && isDefaultAdminEmail && (
               <Box
                 sx={{
                   mt: 2,
@@ -248,8 +235,8 @@ export default function Login() {
               </Box>
             )}
 
-            {/* Código Privado / PIN de Turno (Obligatorio únicamente para el personal operativo) */}
-            {email.trim() && !isAdmin && (
+            {/* Código Privado / PIN de Turno (Obligatorio para personal operativo, opcional para Admin/Gerente) */}
+            {email.trim() && !isDefaultAdminEmail && (
               <Box
                 sx={{
                   mt: 2,
@@ -269,7 +256,7 @@ export default function Login() {
                   </Typography>
                 </Box>
                 <Typography variant="caption" sx={{ color: '#64748b', display: 'block', mb: 1.5, fontWeight: 500 }}>
-                  Ingresa tu PIN de 4 dígitos para registrar inicio de turno y acceder.
+                  Ingresa tu PIN de 4 dígitos para registrar inicio de turno (opcional para Administrador / Gerente).
                 </Typography>
                 <TextField
                   fullWidth
@@ -324,7 +311,7 @@ export default function Login() {
               {loading ? (
                 <CircularProgress size={24} color="inherit" />
               ) : (
-                isAdmin || !email.trim() ? 'Iniciar Sesión' : 'Iniciar Turno & Acceder'
+                isDefaultAdminEmail || !email.trim() ? 'Iniciar Sesión' : 'Iniciar Turno & Acceder'
               )}
             </Button>
             

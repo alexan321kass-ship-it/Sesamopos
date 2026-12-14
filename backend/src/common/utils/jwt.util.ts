@@ -79,3 +79,12 @@ export const extractBearerToken = (authHeader?: string): string | null => {
   const match = authHeader.match(/^Bearer\s+(.+)$/i);
   return match ? match[1].trim() : null;
 };
+
+export const resolveActorRole = (authHeader?: string, fallbackRole?: string): string | undefined => {
+  const token = extractBearerToken(authHeader);
+  if (token) {
+    const verified = verifyJwt(token);
+    if (verified?.role) return verified.role;
+  }
+  return fallbackRole;
+};
