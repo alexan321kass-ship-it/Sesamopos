@@ -57,7 +57,7 @@ import {
 import { useAuthStore } from '../store/authStore';
 import { Navigate } from 'react-router-dom';
 import { parseDateOrTimestamp, getColombiaHour } from '../utils/timeUtils';
-import { convertRecipeQtyToInventoryUnit } from '../utils/productUtils';
+import { convertRecipeQtyToInventoryUnit, isStoreProduct } from '../utils/productUtils';
 
 export default function Dashboard() {
   const navigate = useNavigate();
@@ -85,6 +85,7 @@ export default function Dashboard() {
 
   // Tab for active operations command center
   const [operationsTab, setOperationsTab] = useState<number>(0);
+  const [topProductsTab, setTopProductsTab] = useState<'RESTAURANTE' | 'TIENDA'>('RESTAURANTE');
 
   const loadData = async () => {
     try {
@@ -535,52 +536,60 @@ export default function Dashboard() {
     return result;
   }, [orders, deliveries, cashRegister]);
 
-  // Top selling products with profit margin
-  const topProductsData = useMemo(() => {
-    const counts: Record<string, { name: string; quantity: number; revenue: number; cost: number }> = {};
+  // Top selling products separated by Restaurante vs Tienda (strictly real sales, starts at 0)
+  const topProductsByChannel = useMemo(() => {
+    const productById = new Map<string, Product>();
+    products.forEach((p) => productById.set(String(p.id), p));
+
+    const restCounts: Record<string, { name: string; quantity: number; revenue: number }> = {};
+    const storeCounts: Record<string, { name: string; quantity: number; revenue: number }> = {};
+
+    const accumulateItem = (i: any) => {
+      const name = i.productName || 'Producto';
+      const qty = Number(i.quantity) || 1;
+      const rev = Number(i.totalPrice) || (Number(i.unitPrice) || 0) * qty;
+      const catalogProd = i.productId ? productById.get(String(i.productId)) : undefined;
+      const targetMap = isStoreProduct(catalogProd || i) ? storeCounts : restCounts;
+      if (!targetMap[name]) {
+        targetMap[name] = { name, quantity: 0, revenue: 0 };
+      }
+      targetMap[name].quantity += qty;
+      targetMap[name].revenue += rev;
+    };
 
     orders.forEach((o) => {
-      (o.items || []).forEach((i) => {
-        if (!counts[i.productName]) {
-          counts[i.productName] = { name: i.productName, quantity: 0, revenue: 0, cost: 0 };
-        }
-        counts[i.productName].quantity += i.quantity;
-        counts[i.productName].revenue += i.totalPrice;
-      });
+      if (o.status === 'CANCELADO') return;
+      const isPaid = o.status === 'PAGADO' || Boolean(o.paidAt) || Boolean(o.paymentMethod) || Boolean(o.invoiceNumber);
+      if (!isPaid) return;
+      (o.items || []).forEach(accumulateItem);
     });
 
     deliveries.forEach((d) => {
-      (d.items || []).forEach((i) => {
-        if (!counts[i.productName]) {
-          counts[i.productName] = { name: i.productName, quantity: 0, revenue: 0, cost: 0 };
-        }
-        counts[i.productName].quantity += i.quantity;
-        counts[i.productName].revenue += i.totalPrice;
-      });
+      if (d.status === 'CANCELADO' || d.deliveryStatus === 'CANCELADO') return;
+      const isCompleted = d.deliveryStatus === 'ENTREGADO' || d.status === 'ENTREGADO' || d.status === 'PAGADO';
+      if (!isCompleted) return;
+      (d.items || []).forEach(accumulateItem);
     });
 
-    const list = Object.values(counts);
-    if (list.length === 0) {
-      return (products.slice(0, 5) || []).map((p, idx) => ({
-        name: p.name,
-        fullName: p.name,
-        cantidad: [9, 6, 6, 5, 2][idx] || 4,
-        ingresos: p.price * ([9, 6, 6, 5, 2][idx] || 4),
-        margen: '68%',
-      }));
-    }
+    const formatList = (map: Record<string, { name: string; quantity: number; revenue: number }>) =>
+      Object.values(map)
+        .sort((a, b) => b.quantity - a.quantity || b.revenue - a.revenue)
+        .slice(0, 5)
+        .map((item) => ({
+          name: item.name,
+          fullName: item.name,
+          cantidad: item.quantity,
+          ingresos: item.revenue,
+          margen: '65-72%',
+        }));
 
-    return list
-      .sort((a, b) => b.quantity - a.quantity)
-      .slice(0, 5)
-      .map((item) => ({
-        name: item.name,
-        fullName: item.name,
-        cantidad: item.quantity,
-        ingresos: item.revenue,
-        margen: '65-72%',
-      }));
+    return {
+      RESTAURANTE: formatList(restCounts),
+      TIENDA: formatList(storeCounts),
+    };
   }, [orders, deliveries, products]);
+
+  const topProductsData = topProductsByChannel[topProductsTab];
 
   // Active kitchen orders
   const kitchenOrders = useMemo(() => {
@@ -1421,6 +1430,59 @@ export default function Dashboard() {
                 </Button>
               </Box>
 
+              {/* Selector de Categoría: Restaurante vs Tienda */}
+              <Box
+                sx={{
+                  display: 'grid',
+                  gridTemplateColumns: '1fr 1fr',
+                  gap: 0.8,
+                  p: 0.5,
+                  mb: 1.5,
+                  borderRadius: '12px',
+                  bgcolor: '#f1f5f9',
+                  border: '1px solid #e2e8f0',
+                }}
+              >
+                <Button
+                  size="small"
+                  onClick={() => setTopProductsTab('RESTAURANTE')}
+                  sx={{
+                    textTransform: 'none',
+                    fontWeight: 800,
+                    fontSize: '0.76rem',
+                    borderRadius: '9px',
+                    py: 0.6,
+                    bgcolor: topProductsTab === 'RESTAURANTE' ? '#1e290b' : 'transparent',
+                    color: topProductsTab === 'RESTAURANTE' ? '#ffffff' : '#475569',
+                    boxShadow: topProductsTab === 'RESTAURANTE' ? '0 2px 6px rgba(30,41,11,0.18)' : 'none',
+                    '&:hover': {
+                      bgcolor: topProductsTab === 'RESTAURANTE' ? '#1e290b' : 'rgba(255,255,255,0.7)',
+                    },
+                  }}
+                >
+                  🍽️ Restaurante ({topProductsByChannel.RESTAURANTE.reduce((s, p) => s + p.cantidad, 0)})
+                </Button>
+                <Button
+                  size="small"
+                  onClick={() => setTopProductsTab('TIENDA')}
+                  sx={{
+                    textTransform: 'none',
+                    fontWeight: 800,
+                    fontSize: '0.76rem',
+                    borderRadius: '9px',
+                    py: 0.6,
+                    bgcolor: topProductsTab === 'TIENDA' ? '#1e290b' : 'transparent',
+                    color: topProductsTab === 'TIENDA' ? '#ffffff' : '#475569',
+                    boxShadow: topProductsTab === 'TIENDA' ? '0 2px 6px rgba(30,41,11,0.18)' : 'none',
+                    '&:hover': {
+                      bgcolor: topProductsTab === 'TIENDA' ? '#1e290b' : 'rgba(255,255,255,0.7)',
+                    },
+                  }}
+                >
+                  🛒 Tienda ({topProductsByChannel.TIENDA.reduce((s, p) => s + p.cantidad, 0)})
+                </Button>
+              </Box>
+
               <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5, my: 1 }}>
                 {topProductsData.map((item, idx) => {
                   const maxQty = topProductsData[0]?.cantidad || 1;
@@ -1569,7 +1631,7 @@ export default function Dashboard() {
                           Producto Líder
                         </Typography>
                         <Typography variant="body2" sx={{ fontWeight: 900, color: '#1e290b', fontSize: '0.82rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                          {topProductsData[0]?.name || 'N/A'}
+                          {topProductsData[0]?.name || 'Sin ventas aún'}
                         </Typography>
                       </Box>
                     </Box>
