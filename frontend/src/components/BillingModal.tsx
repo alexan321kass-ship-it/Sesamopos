@@ -265,7 +265,7 @@ export default function BillingModal({ open, onClose, order, table, onPaymentSuc
       alert(`⚠️ Pago Mixto Incompleto:\n\nLa suma de Efectivo + Tarjeta/Digital debe cubrir el total de $${grandTotal.toLocaleString()}.\nFaltan $${missing.toLocaleString()}.`);
       return;
     }
-    const invoiceNum = `FACT-${Math.floor(100000 + Math.random() * 900000)}`;
+    const invoiceNum = order.invoiceNumber || (await mockApi.orders.getNextInvoiceNumber());
     const invoiceData: Invoice = {
       id: Date.now().toString(),
       invoiceNumber: invoiceNum,
@@ -347,10 +347,11 @@ export default function BillingModal({ open, onClose, order, table, onPaymentSuc
           }
         } catch (errNotFound) {
           const { id, createdAt, ...orderDataToCreate } = order;
+          const nextOrdNum = order.orderNumber || (await mockApi.orders.getNextOrderNumber());
           await mockApi.orders.create({
             ...orderDataToCreate,
             ...paymentData,
-            orderNumber: order.orderNumber || Math.floor(1000 + Math.random() * 9000).toString(),
+            orderNumber: nextOrdNum,
           });
         }
       }

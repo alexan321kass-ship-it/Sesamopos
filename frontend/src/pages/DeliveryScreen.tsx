@@ -286,11 +286,12 @@ export default function DeliveryScreen() {
   }, [deliveries, searchQuery, activeTab, statusFilter]);
 
   // Open Create Modal
-  const handleOpenCreateModal = () => {
+  const handleOpenCreateModal = async () => {
     const firstProd = products[0];
+    const nextDomNum = await mockApi.deliveries.getNextOrderNumber();
     setSelectedItems([{ productId: firstProd ? firstProd.id : '1', quantity: 1 }]);
     setEditingDelivery({
-      orderNumber: `DOM-${Date.now().toString().slice(-4)}`,
+      orderNumber: nextDomNum,
       customer: {
         id: customers[0]?.id || '1',
         name: customers[0]?.name || 'Cliente Domicilio',
@@ -361,9 +362,10 @@ export default function DeliveryScreen() {
       const deliveryFee = Number(editingDelivery.deliveryFee) || 5000;
       const total = subtotal + deliveryFee;
 
+      const resolvedOrderNumber = editingDelivery.orderNumber || (await mockApi.deliveries.getNextOrderNumber());
       const fullOrder: DeliveryOrder = {
         id: editingDelivery.id || `${Date.now()}`,
-        orderNumber: editingDelivery.orderNumber || `DOM-${Date.now().toString().slice(-4)}`,
+        orderNumber: resolvedOrderNumber,
         createdAt: editingDelivery.createdAt || Date.now(),
         type: 'DOMICILIO',
         status: editingDelivery.status || 'EN_PREPARACION',

@@ -19,8 +19,22 @@ export class OrdersService {
   }
 
   async create(orderData: any): Promise<any> {
+    let resolvedOrderNumber = orderData.orderNumber ? String(orderData.orderNumber).trim() : '';
+    if (!resolvedOrderNumber) {
+      const existingOrders = await this.findAll();
+      let maxNum = -1;
+      for (const o of existingOrders) {
+        const raw = String(o.orderNumber || '').trim();
+        if (/^\d+$/.test(raw)) {
+          const n = parseInt(raw, 10);
+          if (n > maxNum) maxNum = n;
+        }
+      }
+      resolvedOrderNumber = String(maxNum + 1).padStart(4, '0');
+    }
     const newOrder = {
       ...orderData,
+      orderNumber: resolvedOrderNumber,
       id: orderData.id || Date.now().toString(),
       status: orderData.status || 'CREADO',
       createdAt: orderData.createdAt || Date.now(),

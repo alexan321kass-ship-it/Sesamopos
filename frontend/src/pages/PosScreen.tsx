@@ -635,8 +635,9 @@ export default function PosScreen() {
         const deliveryFee = Number.isFinite(Number(deliveryForm.deliveryFee)) ? Math.max(0, Number(deliveryForm.deliveryFee)) : 0;
         const total = totals.subtotal + totals.tax + deliveryFee;
 
+        const nextDelivNum = await mockApi.deliveries.getNextOrderNumber();
         const newDelivery = await mockApi.deliveries.create({
-          orderNumber: `DOM-${Math.floor(1000 + Math.random() * 9000)}`,
+          orderNumber: nextDelivNum,
           customer: deliveryCustomer,
           deliveryAddress: deliveryForm.address.trim(),
           deliveryCity: deliveryForm.city || 'Medellín',
@@ -693,8 +694,9 @@ export default function PosScreen() {
           alert('¡Pedido editado y actualizado en cocina exitosamente! 🍳');
         }
       } else {
+        const nextOrderNum = await mockApi.orders.getNextOrderNumber();
         const newOrder = await mockApi.orders.create({
-          orderNumber: Math.floor(1000 + Math.random() * 9000).toString(),
+          orderNumber: nextOrderNum,
           items: posStore.items,
           subtotal: totals.subtotal,
           discount: 0,
@@ -781,8 +783,9 @@ export default function PosScreen() {
       };
 
       try {
+        const nextDelivNum = await mockApi.deliveries.getNextOrderNumber();
         const createdDelivery = await mockApi.deliveries.create({
-          orderNumber: `DOM-${Math.floor(1000 + Math.random() * 9000)}`,
+          orderNumber: nextDelivNum,
           customer: deliveryCustomer,
           deliveryAddress: deliveryForm.address.trim(),
           deliveryCity: deliveryForm.city || 'Medellín',
@@ -815,9 +818,10 @@ export default function PosScreen() {
       return;
     }
 
+    const nextDraftOrderNumber = posStore.editingOrderNumber || (await mockApi.orders.getNextOrderNumber());
     const tempOrder: Order = {
       id: posStore.editingOrderId || `draft-${Date.now()}`,
-      orderNumber: posStore.editingOrderNumber || Math.floor(1000 + Math.random() * 9000).toString(),
+      orderNumber: nextDraftOrderNumber,
       createdAt: Date.now(),
       items: posStore.items,
       subtotal: totals.subtotal,

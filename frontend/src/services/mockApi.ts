@@ -1435,6 +1435,31 @@ export const mockApi = {
       } catch (e) {}
       return getStoredOrders();
     },
+    getNextOrderNumber: async (): Promise<string> => {
+      const allOrders = await mockApi.orders.getAll();
+      let maxNum = -1;
+      for (const o of allOrders) {
+        const raw = String(o.orderNumber || '').trim();
+        if (/^\d+$/.test(raw)) {
+          const n = parseInt(raw, 10);
+          if (n > maxNum) maxNum = n;
+        }
+      }
+      return String(maxNum + 1).padStart(4, '0');
+    },
+    getNextInvoiceNumber: async (): Promise<string> => {
+      const allOrders = await mockApi.orders.getAll();
+      let maxNum = -1;
+      for (const o of allOrders) {
+        const raw = String(o.invoiceNumber || '').trim();
+        const match = raw.match(/^FACT-(\d+)$/i);
+        if (match) {
+          const n = parseInt(match[1], 10);
+          if (n > maxNum) maxNum = n;
+        }
+      }
+      return `FACT-${String(maxNum + 1).padStart(4, '0')}`;
+    },
     create: async (order: Omit<Order, 'id' | 'createdAt'>): Promise<Order> => {
       // Validar disponibilidad de stock antes de crear pedido
       const stockCheck = checkStockAvailability(order.items || []);
@@ -1446,8 +1471,12 @@ export const mockApi = {
       }
 
       const orders = getStoredOrders();
+      const resolvedOrderNumber = order.orderNumber && String(order.orderNumber).trim()
+        ? String(order.orderNumber).trim()
+        : await mockApi.orders.getNextOrderNumber();
       const newOrder: Order = {
         ...order,
+        orderNumber: resolvedOrderNumber,
         id: Date.now().toString(),
         createdAt: Date.now()
       };
@@ -2160,6 +2189,19 @@ export const mockApi = {
       await delay(0);
       return getStoredDeliveries().find(d => d.id === id) || null;
     },
+    getNextOrderNumber: async (): Promise<string> => {
+      const allDeliveries = await mockApi.deliveries.getAll();
+      let maxNum = -1;
+      for (const d of allDeliveries) {
+        const raw = String(d.orderNumber || '').trim();
+        const match = raw.match(/^DOM-(\d+)$/i);
+        if (match) {
+          const n = parseInt(match[1], 10);
+          if (n > maxNum) maxNum = n;
+        }
+      }
+      return `DOM-${String(maxNum + 1).padStart(4, '0')}`;
+    },
     create: async (data: Omit<DeliveryOrder, 'id' | 'type' | 'createdAt'> & { type?: any; createdAt?: number }): Promise<DeliveryOrder> => {
       // Validar disponibilidad de stock antes de crear domicilio
       const stockCheck = checkStockAvailability(data.items || []);
@@ -2170,10 +2212,13 @@ export const mockApi = {
         throw new Error(`Stock insuficiente en inventario para domicilio:\n${details}`);
       }
 
+      const resolvedOrderNumber = data.orderNumber && String(data.orderNumber).trim()
+        ? String(data.orderNumber).trim()
+        : await mockApi.deliveries.getNextOrderNumber();
       const newDelivery: DeliveryOrder = {
         ...data,
         id: `${Date.now()}`,
-        orderNumber: data.orderNumber || `DOM-${Date.now().toString().slice(-4)}`,
+        orderNumber: resolvedOrderNumber,
         createdAt: data.createdAt || Date.now(),
         type: 'DOMICILIO',
         status: data.status || 'EN_PREPARACION',
