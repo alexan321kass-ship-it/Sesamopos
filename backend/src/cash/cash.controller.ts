@@ -1,5 +1,6 @@
-import { Controller, Get, Post, Body } from '@nestjs/common';
+import { Controller, Get, Post, Body, Headers, ForbiddenException } from '@nestjs/common';
 import { CashService } from './cash.service.js';
+import { resolveActorRole } from '../common/utils/jwt.util.js';
 
 @Controller('cash')
 export class CashController {
@@ -33,5 +34,17 @@ export class CashController {
   @Get('history')
   async getHistory() {
     return await this.cashService.getHistory();
+  }
+
+  @Post('reset-sales-history')
+  async resetSalesHistory(
+    @Headers('authorization') authHeader?: string,
+    @Headers('x-user-role') role?: string,
+  ) {
+    const effectiveRole = resolveActorRole(authHeader, role);
+    if (!['ADMINISTRADOR', 'ADMIN', 'GERENTE'].includes(effectiveRole || '')) {
+      throw new ForbiddenException('Solo el administrador o gerente puede reiniciar el historial de ventas y caja');
+    }
+    return await this.cashService.resetSalesAndCashHistory();
   }
 }

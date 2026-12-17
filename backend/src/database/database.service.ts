@@ -1690,5 +1690,81 @@ export class DatabaseService implements OnModuleInit {
 
     return payload;
   }
+
+  async resetSalesAndCashHistory() {
+    const [
+      deletedOrderItems,
+      deletedOrders,
+      deletedDeliveries,
+      deletedCashMovements,
+      deletedCashHistory,
+      deletedCashRegisters,
+    ] = await Promise.all([
+      this.prisma.orderItem.deleteMany({}),
+      this.prisma.order.deleteMany({}),
+      this.prisma.delivery.deleteMany({}),
+      this.prisma.cashMovement.deleteMany({}),
+      this.prisma.cashHistory.deleteMany({}),
+      this.prisma.cashRegister.deleteMany({}),
+    ]);
+
+    const resetTables = await this.prisma.table.updateMany({
+      data: {
+        status: 'DISPONIBLE',
+        currentOrderId: null,
+        timeOccupied: null,
+      },
+    });
+
+    const resetCustomers = await this.prisma.customer.updateMany({
+      data: {
+        totalOrders: 0,
+        totalSpent: 0,
+        loyaltyPoints: 0,
+        lastVisit: null,
+      },
+    });
+
+    try {
+      if (fsSync.existsSync(this.dbJsonPath)) {
+        const raw = await fs.readFile(this.dbJsonPath, 'utf-8');
+        const db = JSON.parse(raw);
+        db.orders = [];
+        db.deliveries = [];
+        db.cashRegisters = [];
+        db.cashMovements = [];
+        db.cashHistory = [];
+        if (Array.isArray(db.tables)) {
+          db.tables = db.tables.map((t: any) => ({
+            ...t,
+            status: 'DISPONIBLE',
+            currentOrderId: null,
+            timeOccupied: null,
+          }));
+        }
+        await fs.writeFile(this.dbJsonPath, JSON.stringify(db, null, 2), 'utf-8');
+      }
+    } catch (err: any) {
+      this.logger.warn(`Error limpiando espejo database.json: ${err?.message}`);
+    }
+
+    this.logger.warn('🧹 Historial de ventas, domicilios y reportes de caja reiniciado a cero.');
+
+    return {
+      success: true,
+      deleted: {
+        orderItems: deletedOrderItems.count,
+        orders: deletedOrders.count,
+        deliveries: deletedDeliveries.count,
+        cashMovements: deletedCashMovements.count,
+        cashHistory: deletedCashHistory.count,
+        cashRegisters: deletedCashRegisters.count,
+      },
+      reset: {
+        tables: resetTables.count,
+        customers: resetCustomers.count,
+      },
+    };
+  }
 }
 

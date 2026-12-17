@@ -150,4 +150,8 @@ export class CashService {
   async getHistory(): Promise<ClosedShiftReport[]> {
     return await this.db.getAll<ClosedShiftReport>('cashHistory');
   }
+
+  async resetSalesAndCashHistory() {
+    return await this.db.resetSalesAndCashHistory();
+  }
 }
